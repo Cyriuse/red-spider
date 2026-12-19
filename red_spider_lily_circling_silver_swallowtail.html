@@ -1,0 +1,2526 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Red Spider Lily &amp; Circling Silver Swallowtail · Three.js</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet" />
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg-obsidian: #020205;
+      --crimson: #e6192e;
+      --silver: #b6d2e8;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-obsidian);
+      color: #f4f4f6;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    .font-mono-tech {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .font-serif-quote {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+    }
+
+    .glass-pill {
+      background: rgba(7, 8, 12, 0.68);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.6);
+    }
+
+    .stage-btn, .cam-btn {
+      transition: all 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .stage-btn .dot {
+      transition: all 0.25s ease;
+    }
+
+    .stage-btn.active, .cam-btn.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.11);
+    }
+
+    .stage-btn.active[data-stage="bud"] .dot,
+    .stage-btn.active[data-stage="bloom"] .dot {
+      background-color: #ff2424;
+      box-shadow: 0 0 10px rgba(255, 36, 36, 0.95);
+      transform: scale(1.25);
+    }
+
+    .stage-btn.active[data-stage="circle"] .dot {
+      background-color: #b8d6ee;
+      box-shadow: 0 0 10px rgba(184, 214, 238, 0.95);
+      transform: scale(1.25);
+    }
+
+    .stage-btn.active[data-stage="quote"] .dot {
+      background-color: #ffe2a8;
+      box-shadow: 0 0 10px rgba(255, 226, 168, 0.95);
+      transform: scale(1.25);
+    }
+
+    .ui-layer {
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    .ui-hidden .ui-layer {
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(8px);
+    }
+
+    .quote-overlay {
+      transition: opacity 1.6s cubic-bezier(0.22, 1, 0.36, 1), transform 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .quote-overlay.hidden-quote {
+      opacity: 0;
+      transform: translateY(14px);
+      pointer-events: none;
+    }
+
+    .quote-overlay.visible-quote {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: none;
+    }
+
+    .vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at 50% 50%, transparent 45%, rgba(2, 2, 5, 0.78) 100%);
+    }
+
+    #loader {
+      transition: opacity 0.75s ease, visibility 0.75s ease;
+    }
+    #loader.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D WebGL Canvas -->
+  <div id="canvas-container"></div>
+  <div class="vignette"></div>
+
+  <!-- Minimalist Loading Screen -->
+  <div id="loader" class="fixed inset-0 z-50 flex flex-col items-center justify-center bg-[#020205]">
+    <div class="w-10 h-10 rounded-full border-2 border-white/10 border-t-[#e6192e] animate-spin mb-4"></div>
+    <p class="font-mono-tech text-[11px] tracking-[0.22em] uppercase text-white/55">Sculpting Crisp Typography · 117 Languages</p>
+  </div>
+
+  <!-- Top-Left Minimalist Title & Badge -->
+  <header class="ui-layer fixed top-4 left-4 sm:top-6 sm:left-6 z-20 pointer-events-none select-none flex flex-col gap-2">
+    <h1 class="font-serif-quote italic text-2xl sm:text-3xl text-white/95 tracking-wide drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+      Lycoris Radiata
+    </h1>
+    <div class="glass-pill inline-flex items-center gap-2 px-3 py-1 rounded-full w-fit">
+      <span class="w-1.5 h-1.5 rounded-full bg-[#ff2424] shadow-[0_0_8px_#ff2424]"></span>
+      <span class="font-mono-tech text-[10px] sm:text-[11px] tracking-wider text-white/75">
+        117 Languages <span class="text-white/30 mx-0.5">·</span> <span id="phrase-count-badge">Readable Edition</span>
+      </span>
+    </div>
+  </header>
+
+  <!-- Poetic Quote Overlay (Stage 4) -->
+  <div id="quote-overlay" class="quote-overlay hidden-quote fixed bottom-24 sm:bottom-24 left-0 right-0 z-20 flex flex-col items-center justify-center px-6 text-center">
+    <p class="font-serif-quote italic text-xl sm:text-2xl md:text-[28px] text-white/92 leading-relaxed tracking-wide drop-shadow-[0_2px_20px_rgba(0,0,0,0.95)] max-w-xl">
+      “Even in the darkest night, my love circles back to you.”
+    </p>
+    <p class="font-mono-tech text-[10px] sm:text-[11px] tracking-[0.22em] uppercase text-[#b8d6ee]/70 mt-1.5">
+      愛してる · Mahal kita · Je t'aime · Te amo · 사랑해
+    </p>
+  </div>
+
+  <!-- Bottom-Center Frosted Glass Controls Bar -->
+  <footer class="ui-layer fixed bottom-4 sm:bottom-6 left-1/2 -translate-x-1/2 z-20 max-w-[96vw]">
+    <div class="glass-pill rounded-full px-2 sm:px-3 py-1.5 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar">
+      <!-- 4 Interactive Morph Stages -->
+      <nav class="flex items-center gap-0.5 shrink-0">
+        <button class="stage-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/55 hover:text-white" data-stage="bud">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-white/30"></span>
+          <span>bud</span>
+        </button>
+        <button class="stage-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/55 hover:text-white" data-stage="bloom">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-white/30"></span>
+          <span>bloom</span>
+        </button>
+        <button class="stage-btn active flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/55 hover:text-white" data-stage="circle">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-white/30"></span>
+          <span>circle</span>
+        </button>
+        <button class="stage-btn flex items-center gap-1.5 px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/55 hover:text-white" data-stage="quote">
+          <span class="dot w-1.5 h-1.5 rounded-full bg-white/30"></span>
+          <span>quote</span>
+        </button>
+      </nav>
+
+      <div class="h-4 w-px bg-white/10 mx-0.5 shrink-0"></div>
+
+      <!-- Camera View Presets -->
+      <div class="flex items-center gap-0.5 shrink-0">
+        <button id="btn-fullview" title="Full Hero View" class="cam-btn active px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/70 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 3h6v6" /><path d="M9 21H3v-6" /><path d="M21 3l-7 7" /><path d="M3 21l7-7" />
+          </svg>
+          <span class="hidden md:inline">Full View</span>
+        </button>
+
+        <button id="btn-follow" title="Follow Circling Butterfly" class="cam-btn px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/70 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33" />
+            <path d="M12 2v3" /><path d="M12 19v3" /><path d="M2 12h3" /><path d="M19 12h3" />
+          </svg>
+          <span class="hidden sm:inline">Follow Butterfly</span>
+        </button>
+
+        <button id="btn-closeup" title="Close-Up on Crimson Petals" class="cam-btn px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/70 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /><line x1="11" y1="8" x2="11" y2="14" /><line x1="8" y1="11" x2="14" y2="11" />
+          </svg>
+          <span class="hidden md:inline">Close-Up</span>
+        </button>
+      </div>
+
+      <div class="h-4 w-px bg-white/10 mx-0.5 shrink-0"></div>
+
+      <!-- Orbit Play/Pause & Hide UI -->
+      <div class="flex items-center gap-0.5 shrink-0">
+        <button id="btn-hover" title="Summon Butterfly to Hover Above Blossom" class="cam-btn px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/75 hover:text-white flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2L9.5 9.5 2 12l7.5 2.5L12 22l2.5-7.5L22 12l-7.5-2.5z" />
+          </svg>
+          <span class="hidden sm:inline">Hover Bloom</span>
+        </button>
+
+        <button id="btn-style" title="Toggle Flight Style (Graceful Soar / Playful Weave)" class="px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/75 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12c2.5-5 5.5-5 8 0s5.5 5 8 0 2.5-5 4 0" />
+          </svg>
+          <span id="label-style" class="hidden lg:inline">Graceful Soar</span>
+        </button>
+
+        <button id="btn-orbit" title="Pause / Play Butterfly Orbit" class="px-2.5 py-1.5 rounded-full text-[11px] font-mono-tech text-white/75 hover:text-white hover:bg-white/10 transition-colors flex items-center gap-1.5">
+          <svg id="icon-pause" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
+            <rect x="6" y="4" width="4" height="16" rx="1" /><rect x="14" y="4" width="4" height="16" rx="1" />
+          </svg>
+          <svg id="icon-play" class="w-3.5 h-3.5 hidden" viewBox="0 0 24 24" fill="currentColor">
+            <polygon points="6,4 20,12 6,20" />
+          </svg>
+          <span id="label-orbit" class="hidden lg:inline">Pause Orbit</span>
+        </button>
+
+        <button id="btn-hideui" title="Hide UI (Shortcut: H)" class="p-1.5 rounded-full text-white/60 hover:text-white hover:bg-white/10 transition-colors">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+            <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+            <line x1="1" y1="1" x2="23" y2="23" />
+          </svg>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Restore UI Button (visible when UI is hidden) -->
+  <button id="btn-showui" title="Show Controls (H)" class="fixed bottom-5 right-5 z-30 glass-pill p-2.5 rounded-full text-white/55 hover:text-white transition-all opacity-0 pointer-events-none">
+    <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+      <circle cx="12" cy="12" r="3" />
+    </svg>
+  </button>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // =========================================================================
+    // 1. 117 REAL LANGUAGES DATASET ("I LOVE YOU") + DETERMINISTIC PRNG
+    // =========================================================================
+    const LANGUAGES = [
+      { lang: 'English', text: 'I love you' },
+      { lang: 'Hindi', text: 'मैं तुमसे प्यार करता हूँ' },
+      { lang: 'Bengali', text: 'আমি তোমাকে ভালোবাসি' },
+      { lang: 'Spanish', text: 'Te amo' },
+      { lang: 'French', text: "Je t'aime" },
+      { lang: 'German', text: 'Ich liebe dich' },
+      { lang: 'Italian', text: 'Ti amo' },
+      { lang: 'Portuguese', text: 'Eu te amo' },
+      { lang: 'Japanese', text: '愛してる' },
+      { lang: 'Korean', text: '사랑해' },
+      { lang: 'Chinese (Simplified)', text: '我爱你' },
+      { lang: 'Arabic', text: 'أحبك' },
+      { lang: 'Russian', text: 'Я тебя люблю' },
+      { lang: 'Turkish', text: 'Seni seviyorum' },
+      { lang: 'Thai', text: 'ฉันรักคุณ' },
+      { lang: 'Greek', text: "Σ' αγαπώ" },
+      { lang: 'Dutch', text: 'Ik hou van jou' },
+      { lang: 'Indonesian', text: 'Aku cinta kamu' },
+      { lang: 'Chinese (Traditional)', text: '我愛你' },
+      { lang: 'Tamil', text: 'நான் உன்னை காதலிக்கிறேன்' },
+      { lang: 'Telugu', text: 'నేను నిన్ను ప్రేమిస్తున్నాను' },
+      { lang: 'Marathi', text: 'मी तुझ्यावर प्रेम करतो' },
+      { lang: 'Gujarati', text: 'હું તને પ્રેમ કરું છું' },
+      { lang: 'Kannada', text: 'ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ' },
+      { lang: 'Malayalam', text: 'ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു' },
+      { lang: 'Punjabi', text: 'ਮੈਂ ਤੁਹਾਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ' },
+      { lang: 'Odia', text: 'ମୁଁ ତୁମକୁ ଭଲ ପାଏ' },
+      { lang: 'Urdu', text: 'میں تم سے محبت کرتا ہوں' },
+      { lang: 'Persian', text: 'دوستت دارم' },
+      { lang: 'Hebrew', text: 'אני אוהב אותך' },
+      { lang: 'Sinhala', text: 'මම ඔයාට ආදරෙයි' },
+      { lang: 'Khmer', text: 'ខ្ញុំស្រលាញ់អ្នក' },
+      { lang: 'Armenian', text: 'Ես քեզ սիրում եմ' },
+      { lang: 'Georgian', text: 'მიყვარხარ' },
+      { lang: 'Amharic', text: 'እወድሃለሁ' },
+      { lang: 'Ukrainian', text: 'Я тебе кохаю' },
+      { lang: 'Kazakh', text: 'Мен сені сүйемін' },
+      { lang: 'Nepali', text: 'म तिमीलाई माया गर्छु' },
+      { lang: 'Vietnamese', text: 'Anh yêu em' },
+      { lang: 'Filipino', text: 'Mahal kita' },
+      { lang: 'Malay', text: 'Saya cintakan awak' },
+      { lang: 'Swahili', text: 'Nakupenda' },
+      { lang: 'Zulu', text: 'Ngiyakuthanda' },
+      { lang: 'Polish', text: 'Kocham cię' },
+      { lang: 'Czech', text: 'Miluji tě' },
+      { lang: 'Hungarian', text: 'Szeretlek' },
+      { lang: 'Romanian', text: 'Te iubesc' },
+      { lang: 'Swedish', text: 'Jag älskar dig' },
+      { lang: 'Norwegian', text: 'Jeg elsker deg' },
+      { lang: 'Danish', text: 'Jeg elsker dig' },
+      { lang: 'Finnish', text: 'Minä rakastan sinua' },
+      { lang: 'Icelandic', text: 'Ég elska þig' },
+      { lang: 'Irish', text: 'Tá grá agam duit' },
+      { lang: 'Welsh', text: "Rwy'n dy garu di" },
+      { lang: 'Catalan', text: "T'estimo" },
+      { lang: 'Hawaiian', text: 'Aloha au iā ʻoe' },
+      { lang: 'Maori', text: 'Kei te aroha au ki a koe' },
+      { lang: 'Esperanto', text: 'Mi amas vin' },
+      { lang: 'Sanskrit', text: 'अहं त्वयि स्निह्यामि' },
+      { lang: 'Assamese', text: 'মই তোমাক ভাল পাওঁ' },
+      { lang: 'Korean (Formal)', text: '사랑합니다' },
+      { lang: 'Lao', text: 'ຂ້ອຍຮັກເຈົ້າ' },
+      { lang: 'Burmese', text: 'ချစ်တယ်' },
+      { lang: 'Pashto', text: 'زه تا سره مینه لرم' },
+      { lang: 'Yiddish', text: 'איך האָב דיך ליב' },
+      { lang: 'Afrikaans', text: 'Ek het jou lief' },
+      { lang: 'Albanian', text: 'Të dua' },
+      { lang: 'Basque', text: 'Maite zaitut' },
+      { lang: 'Belarusian', text: 'Я цябе кахаю' },
+      { lang: 'Bulgarian', text: 'Обичам те' },
+      { lang: 'Croatian', text: 'Volim te' },
+      { lang: 'Serbian', text: 'Волим те' },
+      { lang: 'Macedonian', text: 'Те сакам' },
+      { lang: 'Slovak', text: 'Ľúbim ťa' },
+      { lang: 'Slovenian', text: 'Ljubim te' },
+      { lang: 'Estonian', text: 'Ma armastan sind' },
+      { lang: 'Latvian', text: 'Es tevi mīlu' },
+      { lang: 'Lithuanian', text: 'Aš tave myliu' },
+      { lang: 'Galician', text: 'Quérote' },
+      { lang: 'Luxembourgish', text: 'Ech hunn dech gär' },
+      { lang: 'Maltese', text: 'Inħobbok' },
+      { lang: 'Scottish Gaelic', text: 'Tha gaol agam ort' },
+      { lang: 'Faroese', text: 'Eg elski teg' },
+      { lang: 'Corsican', text: 'Ti tengu caru' },
+      { lang: 'Occitan', text: "T'aimi" },
+      { lang: 'Breton', text: 'Da garout a ran' },
+      { lang: 'West Frisian', text: 'Ik hâld fan dy' },
+      { lang: 'Yoruba', text: 'Mo nífẹ̀ rẹ' },
+      { lang: 'Igbo', text: "A hụrụ m gị n'anya" },
+      { lang: 'Hausa', text: 'Ina son ka' },
+      { lang: 'Somali', text: 'Waan ku jeclahay' },
+      { lang: 'Xhosa', text: 'Ndiyakuthanda' },
+      { lang: 'Malagasy', text: 'Tiako ianao' },
+      { lang: 'Kinyarwanda', text: 'Ndagukunda' },
+      { lang: 'Tswana', text: 'Ke a go rata' },
+      { lang: 'Shona', text: 'Ndinokuda' },
+      { lang: 'Chichewa', text: 'Ndimakukonda' },
+      { lang: 'Lingala', text: 'Nalingi yo' },
+      { lang: 'Wolof', text: 'Dama la nob' },
+      { lang: 'Oromo', text: 'Sin jaalladha' },
+      { lang: 'Azerbaijani', text: 'Səni sevirəm' },
+      { lang: 'Uzbek', text: 'Men seni sevaman' },
+      { lang: 'Turkmen', text: 'Men seni söýärin' },
+      { lang: 'Kyrgyz', text: 'Мен сени сүйөм' },
+      { lang: 'Tatar', text: 'Мин сине яратам' },
+      { lang: 'Tajik', text: 'Ман туро дӯст медорам' },
+      { lang: 'Kurdish', text: 'Ez ji te hez dikim' },
+      { lang: 'Javanese', text: 'Aku tresna marang kowe' },
+      { lang: 'Sundanese', text: 'Abdi bogoh ka anjeun' },
+      { lang: 'Cebuano', text: 'Gihigugma tika' },
+      { lang: 'Samoan', text: 'Ou te alofa ia te oe' },
+      { lang: 'Tongan', text: "ʻOku ou ʻofa atu" },
+      { lang: 'Fijian', text: 'Au domoni iko' },
+      { lang: 'Haitian Creole', text: 'Mwen renmen ou' },
+      { lang: 'Quechua', text: 'Munakuyki' },
+      { lang: 'Guarani', text: 'Rohayhu' },
+      { lang: 'Latin', text: 'Te amo' }
+    ];
+    const TOTAL_LANGUAGES = LANGUAGES.length;
+
+    // Seeded Mulberry32 PRNG for consistent botanical composition
+    let seed = 20250923;
+    function rand() {
+      seed |= 0;
+      seed = (seed + 0x6D2B79F5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    function randRange(a, b) { return a + rand() * (b - a); }
+    function pick(arr) { return arr[Math.floor(rand() * arr.length)]; }
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, RENDERER & RESPONSIVE CAMERA
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x020205);
+
+    const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 160);
+
+    function getHeroCameraPos() {
+      const aspect = window.innerWidth / window.innerHeight;
+      const z = aspect < 0.72 ? 25.0 : (aspect < 1.1 ? 21.0 : 18.2);
+      return new THREE.Vector3(0.0, 1.35, z);
+    }
+
+    const heroTarget = new THREE.Vector3(0, 0.55, 0);
+    camera.position.copy(getHeroCameraPos());
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.minDistance = 1.6;
+    controls.maxDistance = 38;
+    controls.target.copy(heroTarget);
+
+    // Subtle rim & moonlight lighting for the 3D butterfly body, antennae & legs
+    const ambientLight = new THREE.AmbientLight(0x88a8c8, 0.9);
+    scene.add(ambientLight);
+    const moonLight = new THREE.DirectionalLight(0xd8ecff, 2.2);
+    moonLight.position.set(5, 10, 7);
+    scene.add(moonLight);
+    const crimsonBounce = new THREE.PointLight(0xff2233, 2.8, 12);
+    crimsonBounce.position.set(0, -1.6, 0);
+    scene.add(crimsonBounce);
+
+    // =========================================================================
+    // 3. HIGH-RESOLUTION CRISP MULTILINGUAL PHRASE TEXTURE ATLAS (117 LANGUAGES)
+    // =========================================================================
+    function createTypographyAtlas(phrases) {
+      const maxTex = renderer.capabilities.maxTextureSize || 2048;
+      const atlasW = maxTex >= 4096 ? 4096 : 2048;
+      const atlasH = maxTex >= 4096 ? 4096 : 2048;
+      const cols = 8;
+      const rows = 15; // 8 x 15 = 120 slots for 117 languages
+      const cellW = atlasW / cols;
+      const cellH = atlasH / rows;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = atlasW;
+      canvas.height = atlasH;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, atlasW, atlasH);
+      ctx.fillStyle = '#ffffff';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      const baseFontSize = Math.round(cellH * 0.44);
+      const uvData = [];
+
+      for (let i = 0; i < phrases.length; i++) {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        const cx = (col + 0.5) * cellW;
+        const cy = (row + 0.5) * cellH;
+        const text = phrases[i].text;
+
+        let fontSize = baseFontSize;
+        ctx.font = `600 ${fontSize}px "Inter", "Segoe UI", "Noto Sans", "Hiragino Sans", "Apple SD Gothic Neo", "Microsoft YaHei", sans-serif`;
+        let measured = ctx.measureText(text).width;
+        const maxAllowedW = cellW * 0.86;
+        if (measured > maxAllowedW) {
+          fontSize = Math.max(22, Math.floor(fontSize * (maxAllowedW / measured)));
+          ctx.font = `600 ${fontSize}px "Inter", "Segoe UI", "Noto Sans", "Hiragino Sans", "Apple SD Gothic Neo", "Microsoft YaHei", sans-serif`;
+          measured = ctx.measureText(text).width;
+        }
+
+        // Render razor-sharp solid strokes without muddy shadow blur
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.fillText(text, cx, cy);
+
+        // Tight crop around actual glyph bounds so text fills its quad cleanly
+        const padX = Math.max(14, fontSize * 0.24);
+        const usedW = Math.min(cellW - 8, measured + padX);
+        const usedH = Math.min(cellH - 8, fontSize * 1.48);
+        const x0 = cx - usedW * 0.5;
+        const y0 = cy - usedH * 0.5;
+
+        uvData.push({
+          u0: x0 / atlasW,
+          v0: 1.0 - (y0 + usedH) / atlasH,
+          uW: usedW / atlasW,
+          vH: usedH / atlasH,
+          aspect: usedW / usedH
+        });
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.minFilter = THREE.LinearMipmapLinearFilter;
+      texture.magFilter = THREE.LinearFilter;
+      texture.anisotropy = Math.min(16, renderer.capabilities.getMaxAnisotropy());
+      texture.needsUpdate = true;
+
+      return { texture, uvData };
+    }
+
+    const { texture: atlasTexture, uvData } = createTypographyAtlas(LANGUAGES);
+
+    // =========================================================================
+    // 4. RED SPIDER LILY (LYCORIS RADIATA) — STRUCTURED READABLE PHRASES + VELVET
+    // =========================================================================
+    const FLOWER_BASE = new THREE.Vector3(0, -3.45, 0);
+    const worldUp = new THREE.Vector3(0, 1, 0);
+
+    const FLOWER_INSTANCES = 14000;
+    const fPosBud   = new Float32Array(FLOWER_INSTANCES * 3);
+    const fPosFinal = new Float32Array(FLOWER_INSTANCES * 3);
+    const fBasisU   = new Float32Array(FLOWER_INSTANCES * 3);
+    const fBasisV   = new Float32Array(FLOWER_INSTANCES * 3);
+    const fScales   = new Float32Array(FLOWER_INSTANCES * 2);
+    const fUvRects  = new Float32Array(FLOWER_INSTANCES * 4);
+    const fColors   = new Float32Array(FLOWER_INSTANCES * 3);
+    const fMetas    = new Float32Array(FLOWER_INSTANCES * 4); // x: partType, y: delay, z: phase, w: alpha
+
+    let fIdx = 0;
+    function addFlowerPhrase({ bud, finalPos, uVec, vVec, height, color, partType, delay, alpha, langIndex = -1 }) {
+      if (fIdx >= FLOWER_INSTANCES) return;
+      const uv = uvData[langIndex >= 0 ? langIndex : Math.floor(rand() * TOTAL_LANGUAGES)];
+      const i2 = fIdx * 2, i3 = fIdx * 3, i4 = fIdx * 4;
+
+      fPosBud[i3] = bud.x; fPosBud[i3 + 1] = bud.y; fPosBud[i3 + 2] = bud.z;
+      fPosFinal[i3] = finalPos.x; fPosFinal[i3 + 1] = finalPos.y; fPosFinal[i3 + 2] = finalPos.z;
+      fBasisU[i3] = uVec.x; fBasisU[i3 + 1] = uVec.y; fBasisU[i3 + 2] = uVec.z;
+      fBasisV[i3] = vVec.x; fBasisV[i3 + 1] = vVec.y; fBasisV[i3 + 2] = vVec.z;
+      fScales[i2] = height * uv.aspect; fScales[i2 + 1] = height;
+      fUvRects[i4] = uv.u0; fUvRects[i4 + 1] = uv.v0; fUvRects[i4 + 2] = uv.uW; fUvRects[i4 + 3] = uv.vH;
+      fColors[i3] = color.r; fColors[i3 + 1] = color.g; fColors[i3 + 2] = color.b;
+      fMetas[i4] = partType; fMetas[i4 + 1] = delay; fMetas[i4 + 2] = rand() * Math.PI * 2; fMetas[i4 + 3] = alpha;
+      fIdx++;
+    }
+
+    // High-contrast luminous crimson-to-rose text palette (pops cleanly against dark velvet petals)
+    const COL_DEEP_BLOOD = new THREE.Color('#c91a2b');
+    const COL_DARK_CRIM  = new THREE.Color('#ee2838');
+    const COL_SCARLET    = new THREE.Color('#ff494f');
+    const COL_VIVID_RED  = new THREE.Color('#ff7a6e');
+    const COL_VERMILION  = new THREE.Color('#ffc4b2');
+
+    // 30 flame-like recurved crimson petals across 3 concentric layers + 4 delicate lower petals
+    const petalConfigs = [];
+    for (let i = 0; i < 8; i++) {
+      petalConfigs.push({ layer: 0, azim: (i / 8) * Math.PI * 2 + randRange(-0.12, 0.12), length: randRange(3.2, 3.9), maxWidth: randRange(0.36, 0.46) });
+    }
+    for (let i = 0; i < 10; i++) {
+      petalConfigs.push({ layer: 1, azim: (i / 10) * Math.PI * 2 + 0.18 + randRange(-0.1, 0.1), length: randRange(4.0, 4.75), maxWidth: randRange(0.40, 0.52) });
+    }
+    for (let i = 0; i < 8; i++) {
+      petalConfigs.push({ layer: 2, azim: (i / 8) * Math.PI * 2 + 0.36 + randRange(-0.12, 0.12), length: randRange(3.55, 4.35), maxWidth: randRange(0.38, 0.48) });
+    }
+    for (let i = 0; i < 4; i++) {
+      petalConfigs.push({ layer: 3, azim: (i / 4) * Math.PI * 2 + 0.52, length: randRange(1.75, 2.25), maxWidth: randRange(0.28, 0.36) });
+    }
+
+    // Evaluates a point on a recurved Lycoris radiata flame petal (u in [0..1] base->tip, v in [-1..1] width)
+    function evalPetalPoint(cfg, u, v) {
+      const dir = new THREE.Vector3(Math.cos(cfg.azim), 0, Math.sin(cfg.azim));
+      const side = new THREE.Vector3(-Math.sin(cfg.azim), 0, Math.cos(cfg.azim));
+      const L = cfg.length;
+      let r = 0, y = 0;
+
+      if (cfg.layer === 0) {
+        r = Math.pow(u, 1.15) * L * 0.62 + Math.sin(u * Math.PI * 0.85) * 0.25;
+        y = Math.sin(u * Math.PI * 0.72) * L * 0.88 - Math.pow(Math.max(0, u - 0.62), 2.0) * 1.65;
+      } else if (cfg.layer === 1) {
+        r = Math.pow(u, 0.88) * L * 0.86;
+        y = Math.sin(u * Math.PI * 0.82) * L * 0.56 + Math.pow(u, 2.4) * 0.75 - Math.pow(Math.max(0, u - 0.78), 2.0) * 1.25;
+      } else if (cfg.layer === 2) {
+        r = Math.pow(u, 0.82) * L * 0.96;
+        y = Math.sin(u * Math.PI * 0.75) * L * 0.28 + Math.pow(u, 2.6) * 0.95 - 0.28 * Math.sin(u * Math.PI);
+      } else {
+        r = Math.pow(u, 0.85) * L * 0.82;
+        y = -Math.pow(u, 1.35) * L * 0.72 + Math.sin(u * Math.PI) * 0.18;
+      }
+
+      const widthProfile = Math.sin(Math.pow(u, 0.68) * Math.PI) * cfg.maxWidth;
+      const ripple = Math.sin(u * Math.PI * 3.5 + cfg.azim * 2.0) * 0.08 * u;
+      const cup = (1.0 - v * v) * 0.06 * Math.sin(u * Math.PI);
+
+      return FLOWER_BASE.clone()
+        .addScaledVector(dir, r)
+        .addScaledVector(worldUp, y + ripple + cup)
+        .addScaledVector(side, v * widthProfile);
+    }
+
+    // Rich dark-crimson velvet inner petal silhouette ribbons (provides high contrast behind crisp text)
+    const velvetGroup = new THREE.Group();
+    const velvetMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uBloomProg: { value: 1.0 }
+      },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute vec3 aBudPos;
+        uniform float uBloomProg;
+        varying vec2 vUv;
+        float easeInOutCubic(float t) {
+          t = clamp(t, 0.0, 1.0);
+          return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
+        }
+        void main() {
+          vUv = uv;
+          float b = easeInOutCubic(uBloomProg);
+          vec3 pos = mix(aBudPos, position, b);
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec2 vUv;
+        void main() {
+          float edge = smoothstep(0.0, 0.16, vUv.x) * smoothstep(1.0, 0.84, vUv.x);
+          float tip = smoothstep(0.0, 0.08, vUv.y) * smoothstep(1.0, 0.88, vUv.y);
+          float rim = pow(abs(vUv.x - 0.5) * 2.0, 2.4) * 0.45;
+          vec3 baseCol = mix(vec3(0.16, 0.008, 0.015), vec3(0.42, 0.025, 0.038), vUv.y);
+          vec3 col = baseCol + vec3(0.45, 0.05, 0.06) * rim;
+          gl_FragColor = vec4(col, edge * tip * 0.72);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    for (const cfg of petalConfigs) {
+      // Build dark velvet ribbon mesh for this petal
+      const segU = 18, segV = 4;
+      const rPos = [], rBud = [], rUv = [], rIdx = [];
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = iu / segU;
+        for (let iv = 0; iv <= segV; iv++) {
+          const v = (iv / segV - 0.5) * 2.0;
+          const p = evalPetalPoint(cfg, u, v);
+          rPos.push(p.x, p.y, p.z);
+          const budA = cfg.azim + v * 0.14;
+          const budR = (0.16 + Math.sin(u * Math.PI) * 0.54) * (0.7 + cfg.layer * 0.09);
+          rBud.push(Math.cos(budA) * budR, FLOWER_BASE.y + u * 2.4, Math.sin(budA) * budR);
+          rUv.push(iv / segV, u);
+        }
+      }
+      for (let iu = 0; iu < segU; iu++) {
+        for (let iv = 0; iv < segV; iv++) {
+          const a = iu * (segV + 1) + iv;
+          const b = a + 1;
+          const c = a + (segV + 1);
+          const d = c + 1;
+          rIdx.push(a, c, b, b, c, d);
+        }
+      }
+      const rGeo = new THREE.BufferGeometry();
+      rGeo.setAttribute('position', new THREE.Float32BufferAttribute(rPos, 3));
+      rGeo.setAttribute('aBudPos', new THREE.Float32BufferAttribute(rBud, 3));
+      rGeo.setAttribute('uv', new THREE.Float32BufferAttribute(rUv, 2));
+      rGeo.setIndex(rIdx);
+      velvetGroup.add(new THREE.Mesh(rGeo, velvetMat));
+
+      // Populate multilingual text phrases in clean, non-overlapping lanes along each petal
+      const lanes = cfg.layer === 3 ? [-0.42, 0.42] : [-0.66, 0.0, 0.66];
+      for (let li = 0; li < lanes.length; li++) {
+        const vBase = lanes[li];
+        let u = 0.07 + randRange(0.0, 0.05) + (li % 2) * 0.03;
+
+        while (u < 0.94) {
+          const langIdx = Math.floor(rand() * TOTAL_LANGUAGES);
+          const uv = uvData[langIdx];
+          const height = cfg.layer === 3 ? randRange(0.115, 0.145) : randRange(0.135, 0.175);
+          const worldWidth = height * uv.aspect;
+
+          const v = THREE.MathUtils.clamp(vBase + randRange(-0.07, 0.07), -0.88, 0.88);
+          const p1 = evalPetalPoint(cfg, u, v);
+          const uNext = Math.min(1.0, u + 0.04);
+          const p2 = evalPetalPoint(cfg, uNext, v);
+          const arcPerU = Math.max(1.2, p2.distanceTo(p1) / Math.max(0.001, uNext - u));
+
+          // Center phrase cleanly inside its reserved span along the petal
+          const duSpan = (worldWidth + 0.11) / arcPerU;
+          const uMid = u + duSpan * 0.46;
+          if (uMid > 0.95) break;
+
+          const pm = evalPetalPoint(cfg, uMid, v);
+          const pmNext = evalPetalPoint(cfg, Math.min(1.0, uMid + 0.025), v);
+          const pmSide = evalPetalPoint(cfg, uMid, Math.min(1.0, v + 0.1));
+          const uVec = pmNext.clone().sub(pm).normalize();
+          const vVec = pmSide.clone().sub(pm).normalize();
+
+          const budAngle = cfg.azim + v * 0.15;
+          const budR = (0.18 + Math.sin(uMid * Math.PI) * 0.56) * (0.7 + cfg.layer * 0.1);
+          const bud = new THREE.Vector3(Math.cos(budAngle) * budR, FLOWER_BASE.y + uMid * 2.5, Math.sin(budAngle) * budR);
+
+          const col = new THREE.Color();
+          if (uMid < 0.28) col.copy(COL_DEEP_BLOOD).lerp(COL_DARK_CRIM, uMid / 0.28);
+          else if (uMid < 0.72) col.copy(COL_DARK_CRIM).lerp(COL_SCARLET, (uMid - 0.28) / 0.44);
+          else col.copy(COL_SCARLET).lerp(COL_VIVID_RED, (uMid - 0.72) / 0.28);
+
+          const edgeGlow = Math.pow(Math.abs(v), 1.7) * 0.36 + Math.pow(uMid, 2.6) * 0.42;
+          col.lerp(COL_VERMILION, Math.min(0.75, edgeGlow));
+          if (cfg.layer === 3) col.multiplyScalar(0.84);
+
+          addFlowerPhrase({
+            bud, finalPos: pm, uVec, vVec,
+            height,
+            color: col, partType: 1.0,
+            delay: uMid * 0.45 + cfg.layer * 0.08,
+            alpha: randRange(0.92, 1.0),
+            langIndex: langIdx
+          });
+
+          u += duSpan;
+        }
+      }
+    }
+    scene.add(velvetGroup);
+
+    // 24 Arching Center Stamens & Pistils + Glowing Golden-White Anther Orbs
+    const NUM_STAMENS = 24;
+    const antherPositions = [];
+    for (let s = 0; s < NUM_STAMENS; s++) {
+      const azim = (s / NUM_STAMENS) * Math.PI * 2 + randRange(-0.14, 0.14);
+      const dir = new THREE.Vector3(Math.cos(azim), 0, Math.sin(azim));
+      const side = new THREE.Vector3(-Math.sin(azim), 0, Math.cos(azim));
+      const h = randRange(2.15, 3.45);
+      const spread = randRange(0.45, 1.4);
+
+      const evalStamen = (t) => FLOWER_BASE.clone()
+        .addScaledVector(dir, Math.pow(t, 1.35) * spread)
+        .addScaledVector(worldUp, t * h + Math.sin(t * Math.PI) * 0.26);
+
+      antherPositions.push(evalStamen(1.0));
+
+      let st = 0.06 + randRange(0.0, 0.05);
+      while (st < 0.95) {
+        const langIdx = Math.floor(rand() * TOTAL_LANGUAGES);
+        const uv = uvData[langIdx];
+        const height = randRange(0.085, 0.105);
+        const p1 = evalStamen(st);
+        const p2 = evalStamen(Math.min(1.0, st + 0.04));
+        const arcLen = Math.max(0.8, p2.distanceTo(p1) / 0.04);
+        const dtStep = (height * uv.aspect + 0.07) / arcLen;
+        const tMid = st + dtStep * 0.45;
+        if (tMid > 0.96) break;
+
+        const pm = evalStamen(tMid);
+        const pm2 = evalStamen(Math.min(1.0, tMid + 0.03));
+        const uVec = pm2.clone().sub(pm).normalize();
+        const bud = new THREE.Vector3(Math.cos(azim) * 0.12, FLOWER_BASE.y + tMid * 2.2, Math.sin(azim) * 0.12);
+        const col = new THREE.Color('#ee2c3c').lerp(new THREE.Color('#ffaa88'), tMid);
+
+        addFlowerPhrase({
+          bud, finalPos: pm, uVec, vVec: side,
+          height,
+          color: col, partType: 1.0,
+          delay: 0.25 + tMid * 0.45,
+          alpha: 0.95,
+          langIndex: langIdx
+        });
+        st += dtStep;
+      }
+    }
+
+    // Dark Slate-Green Stem & 2 Basal Leaves (neatly spaced for readability)
+    const COL_STEM_DARK = new THREE.Color('#345e62');
+    const COL_STEM_LIGHT = new THREE.Color('#5a9296');
+    for (let ring = 0; ring < 4; ring++) {
+      const angle = (ring / 4) * Math.PI * 2 + 0.35;
+      let t = 0.03 + randRange(0.0, 0.04);
+      while (t < 0.97) {
+        const langIdx = Math.floor(rand() * TOTAL_LANGUAGES);
+        const uv = uvData[langIdx];
+        const height = randRange(0.095, 0.12);
+        const dtStep = (height * uv.aspect + 0.08) / 4.95;
+        const tMid = t + dtStep * 0.45;
+        if (tMid > 0.98) break;
+
+        const y = -8.4 + tMid * (FLOWER_BASE.y + 8.4);
+        const cx = Math.sin(tMid * Math.PI * 0.8) * 0.14;
+        const cz = Math.cos(tMid * Math.PI * 0.5) * 0.08 - 0.08;
+        const rad = 0.15 * (1.0 - tMid * 0.16);
+        addFlowerPhrase({
+          bud: new THREE.Vector3(Math.cos(angle) * 0.1, FLOWER_BASE.y - 0.4 - tMid * 0.6, Math.sin(angle) * 0.1),
+          finalPos: new THREE.Vector3(cx + Math.cos(angle) * rad, y, cz + Math.sin(angle) * rad),
+          uVec: new THREE.Vector3(0, 1, 0),
+          vVec: new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle)),
+          height,
+          color: COL_STEM_DARK.clone().lerp(COL_STEM_LIGHT, tMid * 0.8 + rand() * 0.2),
+          partType: 0.0, delay: tMid * 0.4, alpha: 0.92,
+          langIndex: langIdx
+        });
+        t += dtStep;
+      }
+    }
+
+    for (let sideSign of [-1, 1]) {
+      for (let lane of [-0.45, 0.45]) {
+        let t = 0.06 + randRange(0.0, 0.05);
+        while (t < 0.94) {
+          const langIdx = Math.floor(rand() * TOTAL_LANGUAGES);
+          const uv = uvData[langIdx];
+          const height = randRange(0.09, 0.115);
+          const dtStep = (height * uv.aspect + 0.08) / 2.65;
+          const tMid = t + dtStep * 0.45;
+          if (tMid > 0.95) break;
+
+          const x = sideSign * (0.14 + Math.pow(tMid, 0.85) * 2.45);
+          const y = -6.9 + Math.sin(tMid * Math.PI * 0.72) * 1.45 - Math.pow(tMid, 2.0) * 0.4;
+          const z = Math.sin(tMid * Math.PI) * 0.25 * sideSign;
+          const w = Math.sin(tMid * Math.PI) * 0.18;
+          addFlowerPhrase({
+            bud: new THREE.Vector3(0, FLOWER_BASE.y - 1.0, 0),
+            finalPos: new THREE.Vector3(x, y + lane * w, z),
+            uVec: new THREE.Vector3(sideSign * 0.85, 0.45 - tMid * 0.6, 0.1).normalize(),
+            vVec: new THREE.Vector3(0, 1, 0),
+            height,
+            color: COL_STEM_DARK.clone().lerp(COL_STEM_LIGHT, 0.5 + tMid * 0.4),
+            partType: 0.0, delay: 0.2 + tMid * 0.4, alpha: 0.86,
+            langIndex: langIdx
+          });
+          t += dtStep;
+        }
+      }
+    }
+
+    // Smoky Ethereal Tendrils behind lower petals (cleanly spaced words)
+    const COL_TENDRIL = new THREE.Color('#4a6672');
+    for (let td = 0; td < 10; td++) {
+      const sideSign = td % 2 === 0 ? -1 : 1;
+      const spreadY = randRange(-1.1, 1.4);
+      const length = randRange(3.6, 5.9);
+      const depthZ = randRange(-1.4, -0.35);
+      const waveFreq = randRange(1.6, 2.8);
+      let t = 0.05 + randRange(0.0, 0.05);
+      while (t < 0.95) {
+        const langIdx = Math.floor(rand() * TOTAL_LANGUAGES);
+        const uv = uvData[langIdx];
+        const height = randRange(0.08, 0.105);
+        const dtStep = (height * uv.aspect + 0.10) / length;
+        const tMid = t + dtStep * 0.45;
+        if (tMid > 0.96) break;
+
+        addFlowerPhrase({
+          bud: FLOWER_BASE.clone(),
+          finalPos: new THREE.Vector3(
+            sideSign * (0.4 + tMid * length),
+            FLOWER_BASE.y - 0.45 + spreadY * tMid + Math.sin(tMid * Math.PI * waveFreq) * 0.55,
+            depthZ + Math.cos(tMid * Math.PI) * 0.4
+          ),
+          uVec: new THREE.Vector3(sideSign, Math.cos(tMid * Math.PI * waveFreq) * 0.35, 0).normalize(),
+          vVec: new THREE.Vector3(0, 1, 0),
+          height,
+          color: COL_TENDRIL.clone().multiplyScalar(0.85 + (1 - tMid) * 0.4),
+          partType: 0.0, delay: 0.3 + tMid * 0.5,
+          alpha: (1.0 - tMid * 0.62) * 0.72,
+          langIndex: langIdx
+        });
+        t += dtStep;
+      }
+    }
+
+    const baseQuad = new THREE.PlaneGeometry(1, 1);
+    const flowerGeo = new THREE.InstancedBufferGeometry();
+    flowerGeo.index = baseQuad.index;
+    flowerGeo.attributes.position = baseQuad.attributes.position;
+    flowerGeo.attributes.uv = baseQuad.attributes.uv;
+    flowerGeo.instanceCount = fIdx;
+    flowerGeo.setAttribute('aPosBud',   new THREE.InstancedBufferAttribute(fPosBud, 3));
+    flowerGeo.setAttribute('aPosFinal', new THREE.InstancedBufferAttribute(fPosFinal, 3));
+    flowerGeo.setAttribute('aBasisU',   new THREE.InstancedBufferAttribute(fBasisU, 3));
+    flowerGeo.setAttribute('aBasisV',   new THREE.InstancedBufferAttribute(fBasisV, 3));
+    flowerGeo.setAttribute('aScale',    new THREE.InstancedBufferAttribute(fScales, 2));
+    flowerGeo.setAttribute('aUvRect',   new THREE.InstancedBufferAttribute(fUvRects, 4));
+    flowerGeo.setAttribute('aColor',    new THREE.InstancedBufferAttribute(fColors, 3));
+    flowerGeo.setAttribute('aMeta',     new THREE.InstancedBufferAttribute(fMetas, 4));
+
+    const flowerTextMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uAtlas:     { value: atlasTexture },
+        uTime:      { value: 0 },
+        uBloomProg: { value: 1 }
+      },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute vec3 aPosBud;
+        attribute vec3 aPosFinal;
+        attribute vec3 aBasisU;
+        attribute vec3 aBasisV;
+        attribute vec2 aScale;
+        attribute vec4 aUvRect;
+        attribute vec3 aColor;
+        attribute vec4 aMeta;
+
+        uniform float uTime;
+        uniform float uBloomProg;
+
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+        varying float vDepth;
+
+        float easeInOutCubic(float t) {
+          t = clamp(t, 0.0, 1.0);
+          return t < 0.5 ? 4.0 * t * t * t : 1.0 - pow(-2.0 * t + 2.0, 3.0) / 2.0;
+        }
+
+        void main() {
+          float delay = aMeta.y;
+          float phase = aMeta.z;
+          float bloomT = easeInOutCubic((uBloomProg * 1.45) - delay * 0.45);
+
+          vec3 centerPos = mix(aPosBud, aPosFinal, bloomT);
+          float sway = smoothstep(-7.5, 0.6, centerPos.y);
+          centerPos.x += sin(uTime * 0.95 + centerPos.y * 0.4 + phase * 0.25) * 0.075 * sway;
+          centerPos.z += cos(uTime * 0.78 + centerPos.x * 0.35) * 0.055 * sway;
+
+          // Build clean orthonormal frame & guarantee letters are NEVER mirrored or upside-down
+          vec3 uDir = normalize(aBasisU);
+          vec3 vDir = normalize(aBasisV);
+          vec3 surfN = normalize(cross(uDir, vDir));
+          vDir = normalize(cross(surfN, uDir));
+
+          vec3 toCam = normalize(cameraPosition - centerPos);
+          vec3 camUp = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
+
+          if (dot(surfN, toCam) < 0.0) {
+            uDir = -uDir;
+            surfN = -surfN;
+          }
+
+          // Gently tilt oblique petals toward the view plane so phrases stay crisp, never edge-on
+          vec3 projU = uDir - toCam * dot(uDir, toCam);
+          if (length(projU) > 0.01) {
+            vec3 flatU = normalize(projU);
+            vec3 flatV = normalize(cross(toCam, flatU));
+            uDir = normalize(mix(uDir, flatU, 0.55));
+            vDir = normalize(mix(vDir, flatV, 0.55));
+            vec3 fixedN = normalize(cross(uDir, vDir));
+            if (dot(fixedN, toCam) < 0.0) uDir = -uDir;
+          }
+
+          // Keep text right-side-up relative to screen vertical
+          if (dot(vDir, camUp) < 0.0) {
+            uDir = -uDir;
+            vDir = -vDir;
+          }
+
+          // Slight camera-side lift prevents clipping into the dark velvet petal backing
+          vec3 worldPos = centerPos + toCam * 0.045 + uDir * (position.x * aScale.x) + vDir * (position.y * aScale.y);
+          vec4 mvPos = modelViewMatrix * vec4(worldPos, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+
+          vUv = vec2(aUvRect.x + uv.x * aUvRect.z, aUvRect.y + uv.y * aUvRect.w);
+          vColor = aColor;
+          vAlpha = aMeta.w;
+          vDepth = -mvPos.z;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform sampler2D uAtlas;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+        varying float vDepth;
+
+        void main() {
+          // Negative LOD bias keeps mipmap sampling razor-sharp at oblique angles
+          vec4 tex = texture2D(uAtlas, vUv, -0.75);
+          float crispA = smoothstep(0.16, 0.54, tex.a);
+          if (crispA < 0.02) discard;
+          float closeBoost = smoothstep(14.0, 2.5, vDepth) * 0.35;
+          vec3 litCol = mix(vColor, vec3(1.0, 0.94, 0.92), 0.14) * (1.28 + closeBoost);
+          gl_FragColor = vec4(litCol, crispA * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const flowerMesh = new THREE.Mesh(flowerGeo, flowerTextMat);
+    flowerMesh.frustumCulled = false;
+    scene.add(flowerMesh);
+
+    // Glowing Golden-White Stamen Anther Orbs
+    const antherPosArr = new Float32Array(antherPositions.length * 3);
+    const antherSizeArr = new Float32Array(antherPositions.length);
+    antherPositions.forEach((p, i) => {
+      antherPosArr[i * 3] = p.x; antherPosArr[i * 3 + 1] = p.y; antherPosArr[i * 3 + 2] = p.z;
+      antherSizeArr[i] = randRange(20, 30);
+    });
+    const antherGeo = new THREE.BufferGeometry();
+    antherGeo.setAttribute('position', new THREE.BufferAttribute(antherPosArr, 3));
+    antherGeo.setAttribute('aSize', new THREE.BufferAttribute(antherSizeArr, 1));
+    const antherMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uBloomProg: { value: 1 } },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute float aSize;
+        uniform float uTime;
+        uniform float uBloomProg;
+        varying float vAlpha;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = aSize * (16.0 / max(1.0, -mv.z));
+          vAlpha = smoothstep(0.3, 0.9, uBloomProg) * (0.82 + 0.18 * sin(uTime * 3.0 + position.x * 5.0));
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float core = exp(-d * d * 24.0);
+          float halo = exp(-d * d * 5.5) * 0.48;
+          gl_FragColor = vec4(1.0, 0.88, 0.68, (core + halo) * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    scene.add(new THREE.Points(antherGeo, antherMat));
+
+    // =========================================================================
+    // 5. HIGH-ACCURACY ANATOMICAL SILVER-BLUE SWALLOWTAIL BUTTERFLY
+    // =========================================================================
+    // Coordinate convention inside butterflyGroup:
+    //   +Z = forward (head/antennae), -Z = backward (abdomen/tails)
+    //   +Y = dorsal (upward), -Y = ventral (legs)
+    //   +X = right wing, -X = left wing
+    const butterflyGroup = new THREE.Group();
+    scene.add(butterflyGroup);
+
+    // -------------------------------------------------------------------------
+    // 5A. Exact Parametric Swallowtail Wing Silhouette Evaluators
+    // u in [0..1] = root to wingtip; v in [0..1] = trailing edge to leading edge
+    // -------------------------------------------------------------------------
+    function evalForewingLocal(u, v, side) {
+      // Swept-back gracefully arched costal edge, sleek softly-pointed apex, scalloped outer margin
+      const span = 2.05;
+      const xBase = 0.06 + u * span;
+
+      // Leading (costal) edge sweeps forward then curves gracefully back to apex
+      const zLead = 0.24 + Math.sin(Math.pow(u, 0.72) * Math.PI * 0.86) * 0.96 - Math.pow(u, 2.2) * 0.35;
+      // Trailing (inner) edge sweeps slightly back
+      const zTrail = -0.14 - u * 0.42 + Math.sin(u * Math.PI) * 0.14;
+
+      // Delicate scalloped outer margin along wingtip
+      const scallop = Math.pow(u, 3.0) * Math.sin(v * Math.PI * 6.0) * 0.045;
+      const x = (xBase + scallop) * side;
+      const z = THREE.MathUtils.lerp(zTrail, zLead, v);
+      // Natural aerodynamic wing camber
+      const y = Math.sin(u * Math.PI) * 0.08 + Math.sin(v * Math.PI) * 0.05 * u;
+      return new THREE.Vector3(x, y, z);
+    }
+
+    function evalHindwingLocal(u, v, side) {
+      // Broad rounded hindwing overlapping neatly under forewing, scalloped margin,
+      // and a distinct, slender, gracefully curved swallowtail tail extension along M3 (v ≈ 0.34)
+      const tailFactor = Math.exp(-Math.pow((v - 0.34) / 0.058, 2.0));
+      const tornalLobe = Math.exp(-Math.pow((v - 0.10) / 0.09, 2.0)) * 0.18;
+      const scallop = Math.pow(u, 2.2) * Math.sin(v * Math.PI * 7.0) * 0.045;
+
+      // Base radial envelope
+      const baseSpan = 1.26 + Math.sin(v * Math.PI * 0.85) * 0.26 + tornalLobe + scallop;
+      const tailExtend = tailFactor * Math.pow(u, 1.35) * 0.98;
+      const radial = u * (baseSpan + tailExtend);
+
+      // Angle from -Z (abdomen) sweeping outward toward +X
+      const angle = THREE.MathUtils.lerp(0.14, 1.56, v);
+      const tailCurve = tailFactor * Math.pow(u, 2.0) * 0.22;
+
+      const x = (0.05 + Math.sin(angle) * radial + tailCurve) * side;
+      const z = -0.18 - Math.cos(angle) * radial - tailFactor * Math.pow(u, 1.5) * 0.32;
+      // Slightly below forewing at overlap so wings never z-fight
+      const y = -0.025 + Math.sin(u * Math.PI) * 0.045;
+      return new THREE.Vector3(x, y, z);
+    }
+
+    // -------------------------------------------------------------------------
+    // 5B. High-Resolution 1024x1024 Procedural Anatomical Wing Texture
+    //     (Discal cell, radiating dark veins, silver-blue -> smoky charcoal, speckles)
+    // -------------------------------------------------------------------------
+    function createAnatomicalWingTexture(isForewing) {
+      const size = 1024;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, size, size);
+
+      // UV mapping: u (0..1) = X (left->right: root->tip), v (0..1) = Y (bottom->top: trail->lead)
+      // Base luminous moonlit silver-blue to smoky charcoal gradient
+      const grad = ctx.createRadialGradient(size * 0.08, size * 0.52, size * 0.04, size * 0.42, size * 0.5, size * 0.96);
+      grad.addColorStop(0.0,  'rgba(222, 238, 250, 0.92)');
+      grad.addColorStop(0.28, 'rgba(168, 198, 222, 0.84)');
+      grad.addColorStop(0.62, 'rgba(92, 114, 136, 0.78)');
+      grad.addColorStop(0.86, 'rgba(42, 52, 66, 0.88)');
+      grad.addColorStop(1.0,  'rgba(20, 26, 36, 0.94)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+
+      // Darker smoky costal (leading) edge along top
+      const costalGrad = ctx.createLinearGradient(0, 0, 0, size * 0.28);
+      costalGrad.addColorStop(0.0, 'rgba(18, 24, 34, 0.82)');
+      costalGrad.addColorStop(1.0, 'rgba(18, 24, 34, 0.0)');
+      ctx.fillStyle = costalGrad;
+      ctx.fillRect(0, 0, size, size * 0.28);
+
+      // Subtle pearlescent silver sheen inside the discal cell
+      ctx.save();
+      ctx.beginPath();
+      ctx.ellipse(size * 0.28, size * (isForewing ? 0.42 : 0.52), size * 0.24, size * 0.14, -0.15, 0, Math.PI * 2);
+      const cellGrad = ctx.createRadialGradient(size * 0.24, size * 0.45, 10, size * 0.28, size * 0.45, size * 0.26);
+      cellGrad.addColorStop(0.0, 'rgba(235, 246, 255, 0.42)');
+      cellGrad.addColorStop(1.0, 'rgba(235, 246, 255, 0.0)');
+      ctx.fillStyle = cellGrad;
+      ctx.fill();
+      ctx.restore();
+
+      // Authentic Papilio Discal Cell & Radiating Dark Smoky-Charcoal Veins
+      ctx.save();
+      ctx.strokeStyle = 'rgba(16, 22, 32, 0.78)';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      const rootX = 0;
+      const rootY = size * (isForewing ? 0.52 : 0.48);
+      const cellEndX = size * (isForewing ? 0.46 : 0.38);
+      const cellTopY = size * (isForewing ? 0.26 : 0.30);
+      const cellBotY = size * (isForewing ? 0.58 : 0.64);
+
+      // Discal cell outline
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(rootX, rootY);
+      ctx.quadraticCurveTo(cellEndX * 0.55, cellTopY * 0.92, cellEndX, cellTopY);
+      ctx.quadraticCurveTo(cellEndX * 1.06, (cellTopY + cellBotY) * 0.5, cellEndX * 0.92, cellBotY);
+      ctx.quadraticCurveTo(cellEndX * 0.45, cellBotY * 1.06, rootX, rootY);
+      ctx.stroke();
+
+      // Radiating outer veins branching from the discal cell to the scalloped margins
+      const veinTargets = isForewing
+        ? [0.06, 0.14, 0.24, 0.36, 0.48, 0.60, 0.73, 0.86, 0.96]
+        : [0.08, 0.20, 0.34, 0.48, 0.62, 0.76, 0.90];
+
+      veinTargets.forEach((vyFrac, idx) => {
+        const startT = idx / (veinTargets.length - 1);
+        const sx = THREE.MathUtils.lerp(cellEndX, cellEndX * 0.92, startT);
+        const sy = THREE.MathUtils.lerp(cellTopY, cellBotY, startT);
+        const ex = size * 1.02;
+        const ey = size * vyFrac;
+
+        ctx.lineWidth = idx === 2 && !isForewing ? 6.5 : 4.5; // stronger M3 tail vein
+        ctx.beginPath();
+        ctx.moveTo(sx, sy);
+        ctx.quadraticCurveTo((sx + ex) * 0.52, (sy + ey) * 0.48, ex, ey);
+        ctx.stroke();
+
+        // Delicate luminous silver highlight right beside each vein
+        ctx.save();
+        ctx.strokeStyle = 'rgba(218, 236, 250, 0.22)';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy + 4);
+        ctx.quadraticCurveTo((sx + ex) * 0.52, (sy + ey) * 0.48 + 4, ex, ey + 4);
+        ctx.stroke();
+        ctx.restore();
+      });
+      ctx.restore();
+
+      // Embedded Luminous Starlight Wing Speckles along submarginal bands
+      const speckleCount = isForewing ? 28 : 22;
+      for (let i = 0; i < speckleCount; i++) {
+        const sx = size * randRange(0.46, 0.93);
+        const sy = size * randRange(0.10, 0.88);
+        const r = randRange(4, 12);
+        const isWarm = rand() < 0.42;
+        const spGrad = ctx.createRadialGradient(sx, sy, 0.5, sx, sy, r);
+        if (isWarm) {
+          spGrad.addColorStop(0.0, 'rgba(255, 240, 224, 0.98)');
+          spGrad.addColorStop(0.45, 'rgba(255, 188, 152, 0.65)');
+          spGrad.addColorStop(1.0, 'rgba(255, 160, 120, 0.0)');
+        } else {
+          spGrad.addColorStop(0.0, 'rgba(255, 255, 255, 0.98)');
+          spGrad.addColorStop(0.45, 'rgba(200, 228, 255, 0.65)');
+          spGrad.addColorStop(1.0, 'rgba(180, 215, 255, 0.0)');
+        }
+        ctx.fillStyle = spGrad;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearMipmapLinearFilter;
+      tex.magFilter = THREE.LinearFilter;
+      tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const forewingTex = createAnatomicalWingTexture(true);
+    const hindwingTex = createAnatomicalWingTexture(false);
+
+    // Build high-subdivision 48x36 wing BufferGeometry
+    function createWingGeometry(isForewing, side) {
+      const segU = 48, segV = 36;
+      const positions = [], uvs = [], wingMeta = [], indices = [];
+      const evalFn = isForewing ? evalForewingLocal : evalHindwingLocal;
+
+      for (let iu = 0; iu <= segU; iu++) {
+        const u = iu / segU;
+        for (let iv = 0; iv <= segV; iv++) {
+          const v = iv / segV;
+          const p = evalFn(u, v, side);
+          positions.push(p.x, p.y, p.z);
+          uvs.push(u, v);
+          // wingMeta: x = side (-1/+1), y = distFromRoot, z = isHindwing (0/1)
+          const distFromRoot = Math.max(0.0, Math.abs(p.x) - 0.05);
+          wingMeta.push(side, distFromRoot, isForewing ? 0.0 : 1.0);
+        }
+      }
+
+      for (let iu = 0; iu < segU; iu++) {
+        for (let iv = 0; iv < segV; iv++) {
+          const a = iu * (segV + 1) + iv;
+          const b = a + 1;
+          const c = a + (segV + 1);
+          const d = c + 1;
+          indices.push(a, c, b, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('aWingMeta', new THREE.Float32BufferAttribute(wingMeta, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // Shared GLSL Aero-Elastic Wingbeat Function (used by BOTH wing meshes & 7,500 text instances!)
+    const WINGBEAT_GLSL = /* glsl */ `
+      vec3 applyAeroElasticFlap(vec3 pos, float side, float distFromRoot, float isHind, float flapAngle, float flapVel) {
+        if (abs(side) < 0.5) return pos;
+        // Hindwing lags forewing by ~0.22 rad with slightly softer amplitude
+        float ampScale = mix(1.0, 0.90, isHind);
+        float lagAngle = flapAngle * ampScale - isHind * 0.22 * clamp(flapVel * 0.16, -1.0, 1.0);
+        // Spanwise aeroelastic bend proportional to distFromRoot^1.65 driven by angular velocity
+        float spanFlex = -flapVel * 0.042 * pow(max(0.0, distFromRoot), 1.65);
+        float totalAngle = (lagAngle + spanFlex) * side;
+
+        // Chordwise torsional twist (trailing edge lags leading edge through the air)
+        float twist = -flapVel * 0.028 * distFromRoot * (-pos.z);
+
+        float hingeX = 0.05 * side;
+        float rx = pos.x - hingeX;
+        float ry = pos.y + twist;
+        float c = cos(totalAngle);
+        float s = sin(totalAngle);
+        return vec3(hingeX + rx * c - ry * s, rx * s + ry * c, pos.z);
+      }
+    `;
+
+    // Gossamer Translucent Wing Shader Material with Fresnel Rim & Crimson Bounce Light
+    function createWingMaterial(wingTex) {
+      return new THREE.ShaderMaterial({
+        uniforms: {
+          uWingTex:   { value: wingTex },
+          uFlapAngle: { value: 0.3 },
+          uFlapVel:   { value: 0.0 },
+          uOpacity:   { value: 1.0 }
+        },
+        vertexShader: /* glsl */ `
+          precision highp float;
+          attribute vec3 aWingMeta;
+          uniform float uFlapAngle;
+          uniform float uFlapVel;
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          varying vec3 vWorldPos;
+
+          ${WINGBEAT_GLSL}
+
+          void main() {
+            vUv = uv;
+            vec3 flapped = applyAeroElasticFlap(position, aWingMeta.x, aWingMeta.y, aWingMeta.z, uFlapAngle, uFlapVel);
+            vec3 flappedN = applyAeroElasticFlap(position + normal * 0.05, aWingMeta.x, aWingMeta.y, aWingMeta.z, uFlapAngle, uFlapVel) - flapped;
+            vec4 worldPos = modelMatrix * vec4(flapped, 1.0);
+            vec4 mvPos = viewMatrix * worldPos;
+            vWorldPos = worldPos.xyz;
+            vNormalView = normalize(normalMatrix * normalize(flappedN));
+            vViewDir = normalize(-mvPos.xyz);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          uniform sampler2D uWingTex;
+          uniform float uOpacity;
+          varying vec2 vUv;
+          varying vec3 vNormalView;
+          varying vec3 vViewDir;
+          varying vec3 vWorldPos;
+
+          void main() {
+            vec4 tex = texture2D(uWingTex, vUv);
+            vec3 n = gl_FrontFacing ? normalize(vNormalView) : -normalize(vNormalView);
+            float fresnel = pow(1.0 - abs(dot(n, normalize(vViewDir))), 2.2);
+
+            // Subtle moonlit silver iridescence + warm crimson reflection from blossom below
+            vec3 rimCol = vec3(0.76, 0.89, 1.0) * fresnel * 0.58;
+            float flowerProx = exp(-length(vWorldPos - vec3(0.0, -1.6, 0.0)) * 0.28);
+            vec3 crimsonBounce = vec3(0.78, 0.09, 0.14) * flowerProx * 0.24;
+
+            vec3 finalCol = tex.rgb * 0.92 + rimCol + crimsonBounce;
+            float alpha = clamp(tex.a * 0.66 + fresnel * 0.22, 0.0, 0.92) * uOpacity;
+            gl_FragColor = vec4(finalCol, alpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    const forewingMat = createWingMaterial(forewingTex);
+    const hindwingMat = createWingMaterial(hindwingTex);
+
+    butterflyGroup.add(new THREE.Mesh(createWingGeometry(true, 1), forewingMat));
+    butterflyGroup.add(new THREE.Mesh(createWingGeometry(true, -1), forewingMat));
+    butterflyGroup.add(new THREE.Mesh(createWingGeometry(false, 1), hindwingMat));
+    butterflyGroup.add(new THREE.Mesh(createWingGeometry(false, -1), hindwingMat));
+
+    // -------------------------------------------------------------------------
+    // 5C. 3D Anatomical Butterfly Body, Pivoted Abdomen, Antennae & 6 Legs
+    // -------------------------------------------------------------------------
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: 0x354658,
+      emissive: 0x101824,
+      roughness: 0.42,
+      metalness: 0.35,
+      transparent: true,
+      opacity: 0.96
+    });
+
+    const filamentMat = new THREE.MeshStandardMaterial({
+      color: 0x7b98b2,
+      emissive: 0x182534,
+      roughness: 0.35,
+      metalness: 0.4,
+      transparent: true,
+      opacity: 0.95
+    });
+
+    // Thorax (sculpted muscular chest anchoring wings)
+    const thoraxGeo = new THREE.SphereGeometry(0.115, 18, 14);
+    thoraxGeo.scale(0.85, 0.92, 1.85);
+    const thoraxMesh = new THREE.Mesh(thoraxGeo, bodyMat);
+    thoraxMesh.position.set(0, 0.0, 0.08);
+    butterflyGroup.add(thoraxMesh);
+
+    // Head & Glossy Compound Eyes
+    const headGeo = new THREE.SphereGeometry(0.082, 16, 12);
+    headGeo.scale(1.05, 0.92, 0.95);
+    const headMesh = new THREE.Mesh(headGeo, bodyMat);
+    headMesh.position.set(0, 0.025, 0.33);
+    butterflyGroup.add(headMesh);
+
+    const eyeGeo = new THREE.SphereGeometry(0.044, 12, 10);
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Mesh(eyeGeo, filamentMat);
+      eye.position.set(side * 0.068, 0.036, 0.355);
+      butterflyGroup.add(eye);
+    }
+
+    // Coiled Proboscis tucked neatly beneath the head
+    const probPts = [];
+    for (let i = 0; i <= 16; i++) {
+      const t = i / 16;
+      const ang = t * Math.PI * 2.4;
+      const rad = 0.055 * (1.0 - t * 0.72);
+      probPts.push(new THREE.Vector3(0, -0.045 - Math.sin(ang) * rad, 0.37 + Math.cos(ang) * rad));
+    }
+    const probCurve = new THREE.CatmullRomCurve3(probPts);
+    butterflyGroup.add(new THREE.Mesh(new THREE.TubeGeometry(probCurve, 18, 0.008, 6, false), filamentMat));
+
+    // Pivoted Curved Tapered Abdomen (counter-pitches dynamically with wingbeats)
+    const abdomenPivot = new THREE.Group();
+    abdomenPivot.position.set(0, -0.015, -0.08);
+    butterflyGroup.add(abdomenPivot);
+
+    const abdomenCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(0, 0.0, 0.0),
+      new THREE.Vector3(0, -0.035, -0.32),
+      new THREE.Vector3(0, -0.105, -0.64),
+      new THREE.Vector3(0, -0.175, -0.92)
+    ]);
+    const abdGeo = new THREE.TubeGeometry(abdomenCurve, 22, 0.068, 12, false);
+    const abdPosAttr = abdGeo.attributes.position;
+    for (let i = 0; i < abdPosAttr.count; i++) {
+      const z = abdPosAttr.getZ(i);
+      const frac = THREE.MathUtils.clamp(-z / 0.92, 0, 1);
+      const center = abdomenCurve.getPoint(frac);
+      // Graceful insect abdomen swell & posterior taper with subtle segmental rings
+      const taper = (0.58 + Math.sin(frac * Math.PI * 0.92) * 0.65) * (1.0 - frac * 0.45);
+      const segRing = 1.0 + Math.sin(frac * Math.PI * 14.0) * 0.05;
+      const scale = taper * segRing;
+      abdPosAttr.setXYZ(
+        i,
+        center.x + (abdPosAttr.getX(i) - center.x) * scale,
+        center.y + (abdPosAttr.getY(i) - center.y) * scale,
+        center.z + (abdPosAttr.getZ(i) - center.z) * scale
+      );
+    }
+    abdGeo.computeVertexNormals();
+    abdomenPivot.add(new THREE.Mesh(abdGeo, bodyMat));
+
+    // Pivoted Swept Clubbed Antennae (sway naturally with flight velocity)
+    const antennaPivots = [];
+    for (const side of [-1, 1]) {
+      const pivot = new THREE.Group();
+      pivot.position.set(side * 0.036, 0.055, 0.375);
+      butterflyGroup.add(pivot);
+
+      const antCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(side * 0.14, 0.16, 0.24),
+        new THREE.Vector3(side * 0.28, 0.25, 0.48),
+        new THREE.Vector3(side * 0.36, 0.28, 0.64)
+      ]);
+      pivot.add(new THREE.Mesh(new THREE.TubeGeometry(antCurve, 16, 0.0085, 6, false), filamentMat));
+
+      const clubGeo = new THREE.SphereGeometry(0.022, 10, 8);
+      clubGeo.scale(0.8, 0.8, 1.9);
+      const club = new THREE.Mesh(clubGeo, filamentMat);
+      club.position.set(side * 0.365, 0.282, 0.65);
+      club.lookAt(side * 0.46, 0.31, 0.82);
+      pivot.add(club);
+
+      antennaPivots.push({ pivot, side });
+    }
+
+    // 6 Pivoted Jointed Legs (tuck smoothly in cruise, extend delicately during blossom hover)
+    const legPivots = [];
+    const legOffsetsZ = [0.21, 0.08, -0.05];
+    let legIdx = 0;
+    for (let p = 0; p < legOffsetsZ.length; p++) {
+      for (const side of [-1, 1]) {
+        const pivot = new THREE.Group();
+        pivot.position.set(side * 0.055, -0.075, legOffsetsZ[p]);
+        butterflyGroup.add(pivot);
+
+        const legCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(side * 0.11, -0.14, 0.04 - p * 0.04),
+          new THREE.Vector3(side * 0.07, -0.32, -0.05 - p * 0.06),
+          new THREE.Vector3(side * 0.09, -0.44, -0.02 - p * 0.08)
+        ]);
+        pivot.add(new THREE.Mesh(new THREE.TubeGeometry(legCurve, 12, 0.0075, 5, false), filamentMat));
+        legPivots.push({ pivot, idx: legIdx++ });
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // 5D. Structured Readable Multilingual Phrases Mapped onto Butterfly Wings
+    // -------------------------------------------------------------------------
+    const BFLY_TEXT_COUNT = 3200;
+    const bPos      = new Float32Array(BFLY_TEXT_COUNT * 3);
+    const bBasisU   = new Float32Array(BFLY_TEXT_COUNT * 3);
+    const bBasisV   = new Float32Array(BFLY_TEXT_COUNT * 3);
+    const bScales   = new Float32Array(BFLY_TEXT_COUNT * 2);
+    const bUvRects  = new Float32Array(BFLY_TEXT_COUNT * 4);
+    const bColors   = new Float32Array(BFLY_TEXT_COUNT * 3);
+    const bWingMeta = new Float32Array(BFLY_TEXT_COUNT * 4); // x: side, y: distFromRoot, z: isHind, w: alpha
+
+    // Luminous moonlit silver-white text tones that stand out crisply over the veined wings
+    const COL_B_ROOT  = new THREE.Color('#ffffff');
+    const COL_B_MID   = new THREE.Color('#dceeff');
+    const COL_B_SLATE = new THREE.Color('#b6d6f0');
+    const COL_B_EDGE  = new THREE.Color('#8db6d8');
+
+    let bIdx = 0;
+    const wingSpecklePositions = [];
+    const wingSpeckleMeta = [];
+    const wingSpeckleColors = [];
+
+    function pushButterflyPhrase(pos, uVec, vVec, height, col, side, distFromRoot, isHind, alpha, langIdx) {
+      if (bIdx >= BFLY_TEXT_COUNT) return;
+      const uv = uvData[langIdx];
+      const i2 = bIdx * 2, i3 = bIdx * 3, i4 = bIdx * 4;
+      bPos[i3] = pos.x; bPos[i3 + 1] = pos.y; bPos[i3 + 2] = pos.z;
+      bBasisU[i3] = uVec.x; bBasisU[i3 + 1] = uVec.y; bBasisU[i3 + 2] = uVec.z;
+      bBasisV[i3] = vVec.x; bBasisV[i3 + 1] = vVec.y; bBasisV[i3 + 2] = vVec.z;
+      bScales[i2] = height * uv.aspect; bScales[i2 + 1] = height;
+      bUvRects[i4] = uv.u0; bUvRects[i4 + 1] = uv.v0; bUvRects[i4 + 2] = uv.uW; bUvRects[i4 + 3] = uv.vH;
+      bColors[i3] = col.r; bColors[i3 + 1] = col.g; bColors[i3 + 2] = col.b;
+      bWingMeta[i4] = side; bWingMeta[i4 + 1] = distFromRoot; bWingMeta[i4 + 2] = isHind; bWingMeta[i4 + 3] = alpha;
+      bIdx++;
+    }
+
+    // Place crisp, non-overlapping phrases along radial wing venation lanes
+    for (const side of [-1, 1]) {
+      for (const isForewing of [true, false]) {
+        const evalFn = isForewing ? evalForewingLocal : evalHindwingLocal;
+        const isHind = isForewing ? 0 : 1;
+        const laneCount = isForewing ? 9 : 8;
+
+        for (let li = 0; li < laneCount; li++) {
+          const vBase = 0.08 + (li / (laneCount - 1)) * 0.84;
+          let u = 0.08 + (li % 2) * 0.05;
+
+          while (u < 0.93) {
+            const langIdx = Math.floor(rand() * TOTAL_LANGUAGES);
+            const uv = uvData[langIdx];
+            const height = isForewing ? randRange(0.068, 0.088) : randRange(0.060, 0.078);
+            const worldWidth = height * uv.aspect;
+
+            const p1 = evalFn(u, vBase, side);
+            const uProbe = Math.min(1.0, u + 0.05);
+            const p2 = evalFn(uProbe, vBase, side);
+            const arcPerU = Math.max(0.6, p2.distanceTo(p1) / Math.max(0.001, uProbe - u));
+            const duStep = (worldWidth + 0.065) / arcPerU;
+            const uMid = u + duStep * 0.46;
+            if (uMid > 0.94) break;
+
+            const pos = evalFn(uMid, vBase, side);
+            const pU = evalFn(Math.min(1.0, uMid + 0.03), vBase, side);
+            const pV = evalFn(uMid, Math.min(1.0, vBase + 0.04), side);
+            const uVec = pU.sub(pos).normalize();
+            const vVec = pV.sub(pos).normalize();
+            const distFromRoot = Math.max(0.0, Math.abs(pos.x) - 0.05);
+
+            const col = new THREE.Color();
+            if (uMid < 0.32) col.copy(COL_B_ROOT).lerp(COL_B_MID, uMid / 0.32);
+            else if (uMid < 0.76) col.copy(COL_B_MID).lerp(COL_B_SLATE, (uMid - 0.32) / 0.44);
+            else col.copy(COL_B_SLATE).lerp(COL_B_EDGE, (uMid - 0.76) / 0.24);
+
+            pushButterflyPhrase(pos, uVec, vVec, height, col, side, distFromRoot, isHind, 0.96, langIdx);
+
+            // Anchor glowing 3D starlight-speck sprites across outer wing zones
+            if (wingSpecklePositions.length < 52 * 3 && uMid > 0.42 && uMid < 0.92 && rand() < 0.38) {
+              wingSpecklePositions.push(pos.x, pos.y + 0.018, pos.z);
+              wingSpeckleMeta.push(side, distFromRoot, isHind);
+              const isWarm = rand() < 0.4;
+              wingSpeckleColors.push(isWarm ? 1.0 : 0.92, isWarm ? 0.82 : 0.96, isWarm ? 0.68 : 1.0);
+            }
+
+            u += duStep;
+          }
+        }
+      }
+    }
+
+    // Neatly spaced phrases along Thorax & Abdomen
+    for (let ring = 0; ring < 3; ring++) {
+      const a = (ring / 3) * Math.PI * 2 + 0.5;
+      let t = 0.06;
+      while (t < 0.94) {
+        const langIdx = Math.floor(rand() * TOTAL_LANGUAGES);
+        const uv = uvData[langIdx];
+        const height = 0.048;
+        const dtStep = (height * uv.aspect + 0.05) / 1.32;
+        const tMid = t + dtStep * 0.45;
+        if (tMid > 0.96) break;
+
+        const z = 0.36 - tMid * 1.32;
+        const r = z > -0.04 ? 0.105 : 0.065 * (1.0 - Math.max(0, (-z - 0.04)) * 0.52);
+        const pos = new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r - Math.max(0, -z) * 0.14, z);
+        const uVec = new THREE.Vector3(0, 0, 1);
+        const vVec = new THREE.Vector3(-Math.sin(a), Math.cos(a), 0);
+        pushButterflyPhrase(pos, uVec, vVec, height, COL_B_MID.clone(), 0, 0, 0, 0.92, langIdx);
+        t += dtStep;
+      }
+    }
+
+    // Update top-left badge with exact sculpted phrase count
+    const badgeEl = document.getElementById('phrase-count-badge');
+    if (badgeEl) badgeEl.textContent = `${(fIdx + bIdx).toLocaleString()} Phrases`;
+
+    const bflyTextGeo = new THREE.InstancedBufferGeometry();
+    bflyTextGeo.index = baseQuad.index;
+    bflyTextGeo.attributes.position = baseQuad.attributes.position;
+    bflyTextGeo.attributes.uv = baseQuad.attributes.uv;
+    bflyTextGeo.instanceCount = bIdx;
+    bflyTextGeo.setAttribute('aPos',      new THREE.InstancedBufferAttribute(bPos, 3));
+    bflyTextGeo.setAttribute('aBasisU',   new THREE.InstancedBufferAttribute(bBasisU, 3));
+    bflyTextGeo.setAttribute('aBasisV',   new THREE.InstancedBufferAttribute(bBasisV, 3));
+    bflyTextGeo.setAttribute('aScale',    new THREE.InstancedBufferAttribute(bScales, 2));
+    bflyTextGeo.setAttribute('aUvRect',   new THREE.InstancedBufferAttribute(bUvRects, 4));
+    bflyTextGeo.setAttribute('aColor',    new THREE.InstancedBufferAttribute(bColors, 3));
+    bflyTextGeo.setAttribute('aWingMeta', new THREE.InstancedBufferAttribute(bWingMeta, 4));
+
+    const bflyTextMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uAtlas:     { value: atlasTexture },
+        uFlapAngle: { value: 0.3 },
+        uFlapVel:   { value: 0.0 },
+        uOpacity:   { value: 1.0 }
+      },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute vec3 aPos;
+        attribute vec3 aBasisU;
+        attribute vec3 aBasisV;
+        attribute vec2 aScale;
+        attribute vec4 aUvRect;
+        attribute vec3 aColor;
+        attribute vec4 aWingMeta;
+
+        uniform float uFlapAngle;
+        uniform float uFlapVel;
+        uniform float uOpacity;
+
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+        varying float vDepth;
+
+        ${WINGBEAT_GLSL}
+
+        void main() {
+          // Compute exact aero-elastic flapped center & tangent vectors on the moving wing
+          vec3 cLocal = applyAeroElasticFlap(aPos, aWingMeta.x, aWingMeta.y, aWingMeta.z, uFlapAngle, uFlapVel);
+          vec3 uLocal = applyAeroElasticFlap(aPos + aBasisU * 0.025, aWingMeta.x, aWingMeta.y, aWingMeta.z, uFlapAngle, uFlapVel) - cLocal;
+          vec3 vLocal = applyAeroElasticFlap(aPos + aBasisV * 0.025, aWingMeta.x, aWingMeta.y, aWingMeta.z, uFlapAngle, uFlapVel) - cLocal;
+
+          vec3 cWorld = (modelMatrix * vec4(cLocal, 1.0)).xyz;
+          vec3 uDir = normalize(mat3(modelMatrix) * uLocal);
+          vec3 vDir = normalize(mat3(modelMatrix) * vLocal);
+          vec3 surfN = normalize(cross(uDir, vDir));
+          vDir = normalize(cross(surfN, uDir));
+
+          vec3 toCam = normalize(cameraPosition - cWorld);
+          vec3 camUp = normalize(vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]));
+
+          // Always read left-to-right (never mirrored) and right-side-up on both sides of each wing
+          if (dot(surfN, toCam) < 0.0) {
+            uDir = -uDir;
+            surfN = -surfN;
+          }
+          if (dot(vDir, camUp) < 0.0) {
+            uDir = -uDir;
+            vDir = -vDir;
+          }
+
+          // Float slightly toward the camera so words never clip inside the wing membrane
+          vec3 worldPos = cWorld + toCam * 0.024 + uDir * (position.x * aScale.x) + vDir * (position.y * aScale.y);
+          vec4 mvPos = viewMatrix * vec4(worldPos, 1.0);
+          gl_Position = projectionMatrix * mvPos;
+
+          vUv = vec2(aUvRect.x + uv.x * aUvRect.z, aUvRect.y + uv.y * aUvRect.w);
+          vColor = aColor;
+          vAlpha = aWingMeta.w * uOpacity;
+          vDepth = -mvPos.z;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        uniform sampler2D uAtlas;
+        varying vec2 vUv;
+        varying vec3 vColor;
+        varying float vAlpha;
+        varying float vDepth;
+        void main() {
+          vec4 tex = texture2D(uAtlas, vUv, -0.75);
+          float crispA = smoothstep(0.16, 0.54, tex.a);
+          if (crispA < 0.02) discard;
+          float closeBoost = smoothstep(10.0, 2.0, vDepth) * 0.35;
+          gl_FragColor = vec4(vColor * (1.28 + closeBoost), crispA * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    const bflyTextMesh = new THREE.Mesh(bflyTextGeo, bflyTextMat);
+    bflyTextMesh.frustumCulled = false;
+    butterflyGroup.add(bflyTextMesh);
+
+    // 50 Glowing 3D Starlight-Speck Sprites Anchored to the Flapping Wings
+    const speckGeo = new THREE.BufferGeometry();
+    speckGeo.setAttribute('position', new THREE.Float32BufferAttribute(wingSpecklePositions, 3));
+    speckGeo.setAttribute('aWingMeta', new THREE.Float32BufferAttribute(wingSpeckleMeta, 3));
+    speckGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(wingSpeckleColors, 3));
+    const speckMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime:      { value: 0 },
+        uFlapAngle: { value: 0.3 },
+        uFlapVel:   { value: 0.0 },
+        uOpacity:   { value: 1.0 }
+      },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute vec3 aWingMeta;
+        attribute vec3 aColor;
+        uniform float uTime;
+        uniform float uFlapAngle;
+        uniform float uFlapVel;
+        uniform float uOpacity;
+        varying vec3 vColor;
+        varying float vAlpha;
+        ${WINGBEAT_GLSL}
+        void main() {
+          vec3 flapped = applyAeroElasticFlap(position, aWingMeta.x, aWingMeta.y, aWingMeta.z, uFlapAngle, uFlapVel);
+          vec4 mv = modelViewMatrix * vec4(flapped, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = 14.0 * (12.0 / max(1.0, -mv.z));
+          vColor = aColor;
+          vAlpha = uOpacity * (0.72 + 0.28 * sin(uTime * 3.8 + position.x * 12.0));
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float glow = exp(-d * d * 24.0) + exp(-d * d * 6.0) * 0.45;
+          gl_FragColor = vec4(vColor, glow * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    butterflyGroup.add(new THREE.Points(speckGeo, speckMat));
+
+    // =========================================================================
+    // 6. LUMINOUS STARLIGHT WAKE TRAIL (260 PARTICLES FROM WINGTIPS)
+    // =========================================================================
+    const WAKE_COUNT = 260;
+    const wakePos   = new Float32Array(WAKE_COUNT * 3);
+    const wakeVel   = new Float32Array(WAKE_COUNT * 3);
+    const wakeLife  = new Float32Array(WAKE_COUNT); // 0..1 (1 = dead)
+    const wakeSize  = new Float32Array(WAKE_COUNT);
+    const wakeCol   = new Float32Array(WAKE_COUNT * 3);
+
+    for (let i = 0; i < WAKE_COUNT; i++) {
+      wakeLife[i] = 1.0;
+      wakeSize[i] = randRange(10, 24);
+      const isIce = rand() < 0.55;
+      wakeCol[i * 3]     = isIce ? 0.80 : 1.0;
+      wakeCol[i * 3 + 1] = isIce ? 0.92 : 0.96;
+      wakeCol[i * 3 + 2] = 1.0;
+    }
+
+    const wakeGeo = new THREE.BufferGeometry();
+    wakeGeo.setAttribute('position', new THREE.BufferAttribute(wakePos, 3));
+    wakeGeo.setAttribute('aLife',    new THREE.BufferAttribute(wakeLife, 1));
+    wakeGeo.setAttribute('aSize',    new THREE.BufferAttribute(wakeSize, 1));
+    wakeGeo.setAttribute('aColor',   new THREE.BufferAttribute(wakeCol, 3));
+
+    const wakeMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uOpacity: { value: 1.0 } },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute float aLife;
+        attribute float aSize;
+        attribute vec3 aColor;
+        uniform float uTime;
+        uniform float uOpacity;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = aSize * (1.0 - aLife * 0.55) * (15.0 / max(1.0, -mv.z));
+          vColor = aColor;
+          float twinkle = 0.65 + 0.35 * sin(uTime * 6.0 + aSize);
+          vAlpha = smoothstep(0.0, 0.08, aLife) * (1.0 - aLife) * twinkle * uOpacity;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float glow = exp(-d * d * 24.0) + exp(-d * d * 5.5) * 0.42;
+          gl_FragColor = vec4(vColor, glow * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    const wakePoints = new THREE.Points(wakeGeo, wakeMat);
+    wakePoints.frustumCulled = false;
+    scene.add(wakePoints);
+
+    let wakeCursor = 0;
+    const tmpTipL = new THREE.Vector3();
+    const tmpTipR = new THREE.Vector3();
+
+    // CPU mirror of GPU applyAeroElasticFlap for exact animated forewing-tip vortex emission
+    function computeFlappedWingtipLocal(side, flapAngle, flapVel, outVec) {
+      const px = 2.02 * side;
+      const py = 0.07;
+      const pz = 0.42;
+      const distFromRoot = Math.max(0.0, Math.abs(px) - 0.05);
+      const spanFlex = -flapVel * 0.042 * Math.pow(distFromRoot, 1.65);
+      const totalAngle = (flapAngle + spanFlex) * side;
+      const twist = -flapVel * 0.028 * distFromRoot * (-pz);
+      const hingeX = 0.05 * side;
+      const rx = px - hingeX;
+      const ry = py + twist;
+      const c = Math.cos(totalAngle);
+      const s = Math.sin(totalAngle);
+      return outVec.set(hingeX + rx * c - ry * s, rx * s + ry * c, pz);
+    }
+
+    function emitWakeParticles(dt, bflyVis, flapAngle, flapVel) {
+      if (bflyVis < 0.25) return;
+      // Exact world positions of left & right animated forewing tips
+      computeFlappedWingtipLocal(-1, flapAngle, flapVel, tmpTipL).applyMatrix4(butterflyGroup.matrixWorld);
+      computeFlappedWingtipLocal( 1, flapAngle, flapVel, tmpTipR).applyMatrix4(butterflyGroup.matrixWorld);
+
+      // Intensify vortex sparks during powerful downstrokes (flapVel < 0)
+      const downstrokeBoost = THREE.MathUtils.clamp(-flapVel * 0.14, 0, 1);
+      const emitPairs = downstrokeBoost > 0.45 ? 2 : 1;
+
+      for (let p = 0; p < emitPairs; p++) {
+        for (let e = 0; e < 2; e++) {
+          const src = e === 0 ? tmpTipL : tmpTipR;
+          const sideSign = e === 0 ? -1 : 1;
+          const i = wakeCursor;
+          wakeCursor = (wakeCursor + 1) % WAKE_COUNT;
+          wakePos[i * 3]     = src.x + randRange(-0.07, 0.07);
+          wakePos[i * 3 + 1] = src.y + randRange(-0.07, 0.07);
+          wakePos[i * 3 + 2] = src.z + randRange(-0.07, 0.07);
+          // Subtle swirling vortex drift
+          wakeVel[i * 3]     = randRange(-0.14, 0.14) + sideSign * downstrokeBoost * 0.18;
+          wakeVel[i * 3 + 1] = randRange(0.10, 0.36) - downstrokeBoost * 0.22;
+          wakeVel[i * 3 + 2] = randRange(-0.14, 0.14);
+          wakeLife[i] = 0.0;
+        }
+      }
+
+      for (let i = 0; i < WAKE_COUNT; i++) {
+        if (wakeLife[i] < 1.0) {
+          wakeLife[i] = Math.min(1.0, wakeLife[i] + dt * 0.34);
+          wakePos[i * 3]     += wakeVel[i * 3] * dt;
+          wakePos[i * 3 + 1] += wakeVel[i * 3 + 1] * dt;
+          wakePos[i * 3 + 2] += wakeVel[i * 3 + 2] * dt;
+          // Gentle aerodynamic drag on wake dust
+          wakeVel[i * 3]     *= 0.985;
+          wakeVel[i * 3 + 1] = wakeVel[i * 3 + 1] * 0.985 + 0.004;
+          wakeVel[i * 3 + 2] *= 0.985;
+        }
+      }
+      wakeGeo.attributes.position.needsUpdate = true;
+      wakeGeo.attributes.aLife.needsUpdate = true;
+    }
+
+    // =========================================================================
+    // 7. ATMOSPHERE: UPPER CRIMSON EMBER CANOPY & RISING WHITE STARLIGHT DUST
+    // =========================================================================
+    // Upper Crimson Bokeh Ember Canopy
+    const EMBER_COUNT = 520;
+    const emberPos   = new Float32Array(EMBER_COUNT * 3);
+    const emberSize  = new Float32Array(EMBER_COUNT);
+    const emberPhase = new Float32Array(EMBER_COUNT);
+    const emberCol   = new Float32Array(EMBER_COUNT * 3);
+
+    for (let i = 0; i < EMBER_COUNT; i++) {
+      emberPos[i * 3]     = randRange(-14.5, 14.5);
+      emberPos[i * 3 + 1] = randRange(4.8, 12.2);
+      emberPos[i * 3 + 2] = randRange(-10.0, 5.5);
+      emberSize[i]        = randRange(16, 48);
+      emberPhase[i]       = rand() * Math.PI * 2;
+      const c = new THREE.Color('#6b060c').lerp(new THREE.Color('#e61c24'), rand());
+      emberCol[i * 3] = c.r; emberCol[i * 3 + 1] = c.g; emberCol[i * 3 + 2] = c.b;
+    }
+
+    const emberGeo = new THREE.BufferGeometry();
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+    emberGeo.setAttribute('aSize',    new THREE.BufferAttribute(emberSize, 1));
+    emberGeo.setAttribute('aPhase',   new THREE.BufferAttribute(emberPhase, 1));
+    emberGeo.setAttribute('aColor',   new THREE.BufferAttribute(emberCol, 3));
+
+    const emberMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uBloomProg: { value: 1 } },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute vec3 aColor;
+        uniform float uTime;
+        uniform float uBloomProg;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          p.x += sin(uTime * 0.25 + aPhase) * 0.45;
+          p.y += cos(uTime * 0.22 + aPhase * 1.3) * 0.35;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = aSize * (16.0 / max(1.0, -mv.z));
+          vColor = aColor;
+          float heightFade = smoothstep(4.6, 8.8, p.y);
+          float pulse = 0.65 + 0.35 * sin(uTime * 0.9 + aPhase);
+          vAlpha = heightFade * pulse * (0.35 + 0.65 * uBloomProg) * 0.58;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float bokeh = smoothstep(0.5, 0.16, d);
+          gl_FragColor = vec4(vColor, bokeh * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    scene.add(new THREE.Points(emberGeo, emberMat));
+
+    // Rising Ethereal White Starlight Dust Plume
+    const STAR_COUNT = 320;
+    const starPos   = new Float32Array(STAR_COUNT * 3);
+    const starSize  = new Float32Array(STAR_COUNT);
+    const starPhase = new Float32Array(STAR_COUNT);
+    const starSpeed = new Float32Array(STAR_COUNT);
+
+    for (let i = 0; i < STAR_COUNT; i++) {
+      const r = Math.pow(rand(), 0.72) * 5.8;
+      const a = rand() * Math.PI * 2;
+      starPos[i * 3]     = Math.cos(a) * r;
+      starPos[i * 3 + 1] = randRange(-2.5, 8.2);
+      starPos[i * 3 + 2] = Math.sin(a) * r * 0.75;
+      starSize[i]        = randRange(8, 28);
+      starPhase[i]       = rand() * Math.PI * 2;
+      starSpeed[i]       = randRange(0.18, 0.52);
+    }
+
+    const starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starGeo.setAttribute('aSize',    new THREE.BufferAttribute(starSize, 1));
+    starGeo.setAttribute('aPhase',   new THREE.BufferAttribute(starPhase, 1));
+    starGeo.setAttribute('aSpeed',   new THREE.BufferAttribute(starSpeed, 1));
+
+    const starMat = new THREE.ShaderMaterial({
+      uniforms: { uTime: { value: 0 }, uBloomProg: { value: 1 } },
+      vertexShader: /* glsl */ `
+        precision highp float;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute float aSpeed;
+        uniform float uTime;
+        uniform float uBloomProg;
+        varying float vAlpha;
+        void main() {
+          vec3 p = position;
+          float span = 10.7;
+          p.y = mod(p.y + 2.5 + uTime * aSpeed, span) - 2.5;
+          p.x += sin(uTime * 0.45 + aPhase) * 0.25;
+          p.z += cos(uTime * 0.38 + aPhase) * 0.22;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          gl_Position = projectionMatrix * mv;
+          gl_PointSize = aSize * (15.0 / max(1.0, -mv.z));
+          float fadeEdge = smoothstep(-2.5, -0.5, p.y) * smoothstep(8.2, 5.4, p.y);
+          float twinkle = 0.55 + 0.45 * sin(uTime * 2.6 + aPhase * 3.0);
+          vAlpha = fadeEdge * twinkle * (0.4 + 0.6 * uBloomProg) * 0.82;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        precision highp float;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - vec2(0.5));
+          if (d > 0.5) discard;
+          float core = exp(-d * d * 28.0);
+          float halo = exp(-d * d * 6.0) * 0.45;
+          gl_FragColor = vec4(0.92, 0.96, 1.0, (core + halo) * vAlpha);
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    scene.add(new THREE.Points(starGeo, starMat));
+
+    // =========================================================================
+    // 8. BIOLOGICALLY GROUNDED PAPILIO FLIGHT SIMULATION (FLAP-GLIDE-HOVER)
+    // =========================================================================
+    let isOrbitPlaying = true;
+    let flightStyle = 'graceful'; // 'graceful' | 'playful'
+
+    // Behavioral State Machine: 'flap' | 'glide' | 'hover'
+    const flight = {
+      state: 'flap',
+      stateTimer: 0,
+      nextGlideIn: 3.6,
+      nextHoverIn: 14.5,
+      glideDuration: 1.05,
+      hoverDuration: 3.1,
+      manualHoverLock: false,
+
+      // Smoothly blended state weights (0..1)
+      glideWeight: 0,
+      hoverWeight: 0,
+
+      // Continuous non-linear wingbeat phase & smoothed dynamics
+      flapPhase: 0.4,
+      flapAngle: 0.35,
+      flapVel: 0,
+      heaveY: 0,
+      heaveVel: 0,
+
+      // Organic 3D orbital path accumulator & smoothed kinematics
+      pathTime: 0.65,
+      pos: new THREE.Vector3(3.9, 2.35, 1.2),
+      vel: new THREE.Vector3(0, 0, -1),
+      prevVel: new THREE.Vector3(0, 0, -1),
+      acc: new THREE.Vector3(),
+      quat: new THREE.Quaternion(),
+      smoothBank: -0.35
+    };
+
+    // Asymmetric Papilio Wingbeat Curve:
+    // Fast, decisive downstroke (~-42° = -0.73 rad) -> slower, graceful recovery upstroke (~+78° = +1.36 rad)
+    function evalAsymmetricWingbeat(phase) {
+      const p = ((phase % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+      const u = p / (Math.PI * 2); // 0..1 cycle
+      // 0.00 -> 0.36: brisk power downstroke (top +1.36 rad -> bottom -0.73 rad)
+      // 0.36 -> 1.00: slower graceful upstroke with soft deceleration near top clap
+      let angle, deriv;
+      if (u < 0.36) {
+        const s = u / 0.36;
+        // Smoothstep-like power curve peaking velocity in mid-downstroke
+        const ease = 0.5 - 0.5 * Math.cos(s * Math.PI);
+        angle = THREE.MathUtils.lerp(1.36, -0.73, ease);
+        deriv = (-2.09 * 0.5 * Math.PI * Math.sin(s * Math.PI)) / (0.36 * Math.PI * 2);
+      } else {
+        const s = (u - 0.36) / 0.64;
+        // Gentle S-curve with soft hold near the top clap
+        const ease = Math.pow(Math.sin(s * Math.PI * 0.5), 1.35);
+        angle = THREE.MathUtils.lerp(-0.73, 1.36, ease);
+        const dEase = 1.35 * Math.pow(Math.max(0.0001, Math.sin(s * Math.PI * 0.5)), 0.35) * Math.cos(s * Math.PI * 0.5) * (Math.PI * 0.5);
+        deriv = (2.09 * dEase) / (0.64 * Math.PI * 2);
+      }
+      return { angle, deriv };
+    }
+
+    // Multi-harmonic organic 3D circling trajectory around the Red Spider Lily
+    const CROWN_CENTER = new THREE.Vector3(0, -1.35, 0);
+    function evalOrganicOrbitPos(pt) {
+      const isPlayful = flightStyle === 'playful';
+      const theta = pt * (isPlayful ? 0.58 : 0.44);
+      const rBase = isPlayful ? 3.85 : 4.25;
+      const rMod = Math.sin(theta * 1.73 + 0.5) * (isPlayful ? 0.85 : 0.55)
+                 + Math.cos(theta * 0.61) * 0.42;
+      const radius = rBase + rMod;
+
+      const x = Math.cos(theta) * radius + Math.sin(theta * 2.3) * (isPlayful ? 0.35 : 0.14);
+      const z = Math.sin(theta) * radius * 0.90 + Math.cos(theta * 1.9) * (isPlayful ? 0.30 : 0.12);
+      // Graceful figure-8 / wave vertical undulation
+      const y = 2.35
+              + Math.sin(theta * 1.5 + 0.4) * (isPlayful ? 1.15 : 0.85)
+              + Math.cos(theta * 0.72) * 0.42;
+
+      const pos = new THREE.Vector3(x, y, z);
+
+      // Soft repulsion envelope around the flower crown so butterfly never clips petals or stamens
+      const toCrown = pos.clone().sub(CROWN_CENTER);
+      const horizDist = Math.hypot(toCrown.x, toCrown.z);
+      if (horizDist < 2.65 && pos.y < 1.35) {
+        const push = (2.65 - horizDist) * 0.65;
+        pos.y += push;
+      }
+      return pos;
+    }
+
+    const lookMat = new THREE.Matrix4();
+    const bankQuat = new THREE.Quaternion();
+    const pitchQuat = new THREE.Quaternion();
+    const targetQuat = new THREE.Quaternion();
+    const zAxis = new THREE.Vector3(0, 0, 1);
+    const xAxis = new THREE.Vector3(1, 0, 0);
+    const tmpCross = new THREE.Vector3();
+    const tmpTargetPos = new THREE.Vector3();
+    const tmpHoverPos = new THREE.Vector3();
+
+    // =========================================================================
+    // 9. STAGES, CAMERA MODES & UI CONTROLS
+    // =========================================================================
+    let currentStage = 'circle';
+    let autoSequence = false;
+    let seqTimer = 0;
+
+    let bloomProg = 1.0;
+    let bflyProg  = 0.0; // Smooth 1.2s reveal on load into `• circle`
+    let targetBloom = 1.0;
+    let targetBfly  = 1.0;
+
+    let cameraMode = 'full'; // 'full' | 'follow' | 'closeup' | 'manual'
+    let userInteracting = false;
+
+    const stageBtns  = document.querySelectorAll('.stage-btn');
+    const camBtns    = document.querySelectorAll('.cam-btn');
+    const quoteEl    = document.getElementById('quote-overlay');
+    const btnFull    = document.getElementById('btn-fullview');
+    const btnFollow  = document.getElementById('btn-follow');
+    const btnCloseup = document.getElementById('btn-closeup');
+    const btnHover   = document.getElementById('btn-hover');
+    const btnStyle   = document.getElementById('btn-style');
+    const labelStyle = document.getElementById('label-style');
+    const btnOrbit   = document.getElementById('btn-orbit');
+    const iconPause  = document.getElementById('icon-pause');
+    const iconPlay   = document.getElementById('icon-play');
+    const labelOrbit = document.getElementById('label-orbit');
+    const btnHideUI  = document.getElementById('btn-hideui');
+    const btnShowUI  = document.getElementById('btn-showui');
+
+    controls.addEventListener('start', () => {
+      userInteracting = true;
+      cameraMode = 'manual';
+      [btnFull, btnFollow, btnCloseup].forEach(b => b.classList.remove('active'));
+    });
+    controls.addEventListener('end', () => { userInteracting = false; });
+
+    function setStage(stage, fromAuto = false) {
+      currentStage = stage;
+      stageBtns.forEach(btn => btn.classList.toggle('active', btn.dataset.stage === stage));
+
+      if (stage === 'bud') {
+        targetBloom = 0.0;
+        targetBfly = 0.0;
+        if (!fromAuto) {
+          autoSequence = true;
+          seqTimer = 0;
+        }
+      } else if (stage === 'bloom') {
+        targetBloom = 1.0;
+        targetBfly = 0.0;
+        if (!fromAuto) autoSequence = false;
+      } else if (stage === 'circle') {
+        targetBloom = 1.0;
+        targetBfly = 1.0;
+        if (!fromAuto) autoSequence = false;
+      } else if (stage === 'quote') {
+        targetBloom = 1.0;
+        targetBfly = 1.0;
+        if (!fromAuto) autoSequence = false;
+      }
+
+      if (stage === 'quote') {
+        quoteEl.classList.remove('hidden-quote');
+        quoteEl.classList.add('visible-quote');
+      } else {
+        quoteEl.classList.add('hidden-quote');
+        quoteEl.classList.remove('visible-quote');
+      }
+    }
+
+    function setCameraMode(mode, activeBtn) {
+      cameraMode = mode;
+      [btnFull, btnFollow, btnCloseup].forEach(b => b.classList.toggle('active', b === activeBtn));
+    }
+
+    stageBtns.forEach(btn => btn.addEventListener('click', () => setStage(btn.dataset.stage)));
+    btnFull.addEventListener('click', () => setCameraMode('full', btnFull));
+    btnFollow.addEventListener('click', () => setCameraMode('follow', btnFollow));
+    btnCloseup.addEventListener('click', () => setCameraMode('closeup', btnCloseup));
+
+    btnHover.addEventListener('click', () => {
+      flight.manualHoverLock = !flight.manualHoverLock;
+      btnHover.classList.toggle('active', flight.manualHoverLock);
+      if (flight.manualHoverLock) {
+        flight.state = 'hover';
+        flight.stateTimer = 0;
+      } else {
+        flight.state = 'flap';
+        flight.stateTimer = 0;
+        flight.nextHoverIn = 15.0;
+      }
+    });
+
+    btnStyle.addEventListener('click', () => {
+      flightStyle = flightStyle === 'graceful' ? 'playful' : 'graceful';
+      labelStyle.textContent = flightStyle === 'graceful' ? 'Graceful Soar' : 'Playful Weave';
+    });
+
+    btnOrbit.addEventListener('click', () => {
+      isOrbitPlaying = !isOrbitPlaying;
+      iconPause.classList.toggle('hidden', !isOrbitPlaying);
+      iconPlay.classList.toggle('hidden', isOrbitPlaying);
+      labelOrbit.textContent = isOrbitPlaying ? 'Pause Orbit' : 'Play Orbit';
+    });
+
+    function toggleUI() {
+      const hidden = document.body.classList.toggle('ui-hidden');
+      btnShowUI.classList.toggle('opacity-0', !hidden);
+      btnShowUI.classList.toggle('pointer-events-none', !hidden);
+    }
+    btnHideUI.addEventListener('click', toggleUI);
+    btnShowUI.addEventListener('click', toggleUI);
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'h' || e.key === 'H') toggleUI();
+    });
+
+    // =========================================================================
+    // 10. ANIMATION LOOP — COUPLED FULL-BODY FLIGHT PHYSICS
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const followOffset = new THREE.Vector3();
+    const followDesiredPos = new THREE.Vector3();
+    const smoothFollowTarget = new THREE.Vector3(0, 1.5, 0);
+    const closeupPos = new THREE.Vector3(1.85, -0.55, 3.65);
+    const closeupTarget = new THREE.Vector3(0.0, -1.55, 0.0);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      // Automatic growth sequence when user clicks `• bud`
+      if (autoSequence) {
+        seqTimer += dt;
+        if (seqTimer > 2.2 && currentStage === 'bud') setStage('bloom', true);
+        else if (seqTimer > 6.4 && currentStage === 'bloom') setStage('circle', true);
+        else if (seqTimer > 13.5 && currentStage === 'circle') {
+          setStage('quote', true);
+          autoSequence = false;
+        }
+      }
+
+      // Smooth morph interpolation
+      bloomProg += (targetBloom - bloomProg) * Math.min(1.0, dt * 1.85);
+      bflyProg  += (targetBfly  - bflyProg)  * Math.min(1.0, dt * 2.1);
+
+      // -----------------------------------------------------------------------
+      // A. Organic Flap-Glide-Hover Behavioral State Machine
+      // -----------------------------------------------------------------------
+      if (isOrbitPlaying && bflyProg > 0.5) {
+        flight.stateTimer += dt;
+        if (flight.manualHoverLock) {
+          flight.state = 'hover';
+        } else if (flight.state === 'flap') {
+          flight.nextGlideIn -= dt;
+          flight.nextHoverIn -= dt;
+          if (flight.nextHoverIn <= 0) {
+            flight.state = 'hover';
+            flight.stateTimer = 0;
+            flight.hoverDuration = randRange(2.6, 3.6);
+            flight.nextHoverIn = randRange(14.5, 18.5);
+          } else if (flight.nextGlideIn <= 0) {
+            // Trigger weightless soaring glide
+            flight.state = 'glide';
+            flight.stateTimer = 0;
+            flight.glideDuration = flightStyle === 'graceful' ? randRange(0.95, 1.45) : randRange(0.65, 1.05);
+            flight.nextGlideIn = flightStyle === 'graceful' ? randRange(3.2, 4.8) : randRange(3.8, 5.4);
+          }
+        } else if (flight.state === 'glide') {
+          if (flight.stateTimer >= flight.glideDuration) {
+            flight.state = 'flap';
+            flight.stateTimer = 0;
+          }
+        } else if (flight.state === 'hover') {
+          if (flight.stateTimer >= flight.hoverDuration) {
+            flight.state = 'flap';
+            flight.stateTimer = 0;
+          }
+        }
+      }
+
+      const targetGlideW = (flight.state === 'glide' && isOrbitPlaying) ? 1.0 : 0.0;
+      const targetHoverW = (flight.state === 'hover' || !isOrbitPlaying) ? 1.0 : 0.0;
+      flight.glideWeight += (targetGlideW - flight.glideWeight) * Math.min(1.0, dt * 4.5);
+      flight.hoverWeight += (targetHoverW - flight.hoverWeight) * Math.min(1.0, dt * 2.4);
+
+      // -----------------------------------------------------------------------
+      // B. Asymmetric Aerodynamic Wingbeat Kinematics
+      // -----------------------------------------------------------------------
+      const baseHz = flightStyle === 'playful' ? 4.2 : 3.4;
+      const hoverHz = isOrbitPlaying ? 9.6 : 4.2;
+      const currentHz = THREE.MathUtils.lerp(baseHz, hoverHz, flight.hoverWeight);
+      // Advance phase normally in flap/hover, slow almost to pause during soaring glide
+      const phaseRate = currentHz * Math.PI * 2 * (1.0 - flight.glideWeight * 0.92);
+      flight.flapPhase += dt * phaseRate;
+
+      const beat = evalAsymmetricWingbeat(flight.flapPhase);
+      // Shallower fluttering stroke during blossom hover, full deep stroke in circling climb
+      const strokeScale = THREE.MathUtils.lerp(1.0, 0.62, flight.hoverWeight);
+      const strokeOffset = THREE.MathUtils.lerp(0.0, 0.28, flight.hoverWeight);
+      const activeFlapAngle = beat.angle * strokeScale + strokeOffset;
+      const activeFlapVel   = beat.deriv * phaseRate * strokeScale;
+
+      // Graceful shallow V-dihedral (~+28° = +0.49 rad) with micro-turbulence quiver during glide
+      const glideDihedral = 0.49 + Math.sin(t * 9.5) * 0.025 + Math.cos(t * 14.0) * 0.015;
+      const desiredAngle = THREE.MathUtils.lerp(activeFlapAngle, glideDihedral, flight.glideWeight);
+      const desiredVel   = THREE.MathUtils.lerp(activeFlapVel, 0.0, flight.glideWeight);
+
+      flight.flapAngle += (desiredAngle - flight.flapAngle) * Math.min(1.0, dt * 18.0);
+      flight.flapVel   += (desiredVel   - flight.flapVel)   * Math.min(1.0, dt * 18.0);
+
+      // -----------------------------------------------------------------------
+      // C. Organic 3D Trajectory, Hover Blossom Target & Thorax Vertical Heave
+      // -----------------------------------------------------------------------
+      if (isOrbitPlaying) {
+        // Subtle speed modulation: slightly faster on swooping glides, slower when hovering
+        const speedMult = (1.0 - flight.hoverWeight * 0.82) * (1.0 + flight.glideWeight * 0.16);
+        flight.pathTime += dt * speedMult;
+      }
+
+      const orbitTarget = evalOrganicOrbitPos(flight.pathTime);
+      // Iconic nectar-inspection hover point right above the glowing golden stamens
+      tmpHoverPos.set(
+        Math.sin(t * 1.1) * 0.22,
+        1.48 + Math.sin(t * 1.7) * 0.14,
+        Math.cos(t * 0.9) * 0.22
+      );
+
+      tmpTargetPos.copy(orbitTarget).lerp(tmpHoverPos, flight.hoverWeight);
+
+      // Smoothly steer butterfly position toward target
+      const followRate = THREE.MathUtils.lerp(4.2, 2.5, flight.hoverWeight);
+      const prevPos = flight.pos.clone();
+      flight.pos.lerp(tmpTargetPos, Math.min(1.0, dt * followRate));
+
+      // Coupled Thorax Vertical Heave: rises on downstroke (flapVel < 0), dips gently on upstroke
+      const liftForce = THREE.MathUtils.clamp(-flight.flapVel * 0.055, -0.35, 0.45) * (1.0 - flight.glideWeight);
+      flight.heaveVel += (liftForce - flight.heaveY * 22.0 - flight.heaveVel * 6.5) * dt;
+      flight.heaveY += flight.heaveVel * dt;
+
+      // Compute instantaneous velocity & centripetal acceleration for banking roll
+      if (dt > 0.0001) {
+        flight.prevVel.copy(flight.vel);
+        flight.vel.copy(flight.pos).sub(prevPos).divideScalar(dt);
+        flight.acc.copy(flight.vel).sub(flight.prevVel).divideScalar(dt);
+      }
+
+      // Spiraling emergence from blossom heart when bflyProg < 1
+      const finalWorldPos = FLOWER_BASE.clone().add(new THREE.Vector3(0, 1.5, 0)).lerp(flight.pos, bflyProg);
+      finalWorldPos.y += flight.heaveY * bflyProg;
+      butterflyGroup.position.copy(finalWorldPos);
+      butterflyGroup.scale.setScalar(0.35 + 0.65 * bflyProg);
+
+      // -----------------------------------------------------------------------
+      // D. Dynamic Banking Roll, Anticipatory Pitch & Secondary Body Motion
+      // -----------------------------------------------------------------------
+      const speed = flight.vel.length();
+      const lookDir = speed > 0.15
+        ? flight.vel.clone().normalize()
+        : new THREE.Vector3(Math.cos(t * 0.3), 0.1, Math.sin(t * 0.3)).normalize();
+
+      // Lateral centripetal acceleration (v x a).y determines turn curvature & bank direction
+      tmpCross.crossVectors(flight.vel, flight.acc);
+      const rawBank = THREE.MathUtils.clamp(tmpCross.y * 0.085, -0.72, 0.72) * (1.0 - flight.hoverWeight * 0.85);
+      // Add gentle natural inward banking when circling
+      const desiredBank = rawBank - 0.32 * (1.0 - flight.hoverWeight);
+      flight.smoothBank += (desiredBank - flight.smoothBank) * Math.min(1.0, dt * 4.5);
+
+      lookMat.lookAt(finalWorldPos.clone().add(lookDir), finalWorldPos, worldUp);
+      targetQuat.setFromRotationMatrix(lookMat);
+
+      // Pitch nose-up (~42° = 0.73 rad) during blossom hover, gentle climb pitch in flight
+      const hoverPitch = -0.72 * flight.hoverWeight;
+      pitchQuat.setFromAxisAngle(xAxis, hoverPitch);
+      bankQuat.setFromAxisAngle(zAxis, flight.smoothBank);
+      targetQuat.multiply(pitchQuat).multiply(bankQuat);
+
+      butterflyGroup.quaternion.slerp(targetQuat, Math.min(1.0, dt * 6.0));
+      butterflyGroup.updateMatrixWorld();
+
+      // Secondary Motion 1: Abdomen subtly counter-pitches against each wingbeat
+      abdomenPivot.rotation.x = THREE.MathUtils.clamp(flight.flapVel * 0.018, -0.18, 0.18) + flight.hoverWeight * 0.12;
+
+      // Secondary Motion 2: Clubbed antennae gently sway & micro-twitch with velocity/turbulence
+      for (const a of antennaPivots) {
+        a.pivot.rotation.x = Math.sin(t * 6.5 + a.side) * 0.045 - Math.min(0.18, speed * 0.04);
+        a.pivot.rotation.z = a.side * (Math.cos(t * 5.2 + a.side) * 0.04);
+      }
+
+      // Secondary Motion 3: 6 jointed legs tuck in cruise/glide, reach delicately down during blossom hover
+      for (const l of legPivots) {
+        const tuckAngle = THREE.MathUtils.lerp(-0.55, 0.22, flight.hoverWeight);
+        l.pivot.rotation.x = tuckAngle + Math.sin(t * 4.0 + l.idx) * 0.04 * flight.hoverWeight;
+      }
+
+      // -----------------------------------------------------------------------
+      // E. Update Butterfly Shaders, Wingtip Vortex Wake & Environment
+      // -----------------------------------------------------------------------
+      forewingMat.uniforms.uFlapAngle.value = flight.flapAngle;
+      forewingMat.uniforms.uFlapVel.value   = flight.flapVel;
+      forewingMat.uniforms.uOpacity.value   = bflyProg;
+      hindwingMat.uniforms.uFlapAngle.value = flight.flapAngle;
+      hindwingMat.uniforms.uFlapVel.value   = flight.flapVel;
+      hindwingMat.uniforms.uOpacity.value   = bflyProg;
+      bflyTextMat.uniforms.uFlapAngle.value = flight.flapAngle;
+      bflyTextMat.uniforms.uFlapVel.value   = flight.flapVel;
+      bflyTextMat.uniforms.uOpacity.value   = bflyProg;
+      speckMat.uniforms.uTime.value         = t;
+      speckMat.uniforms.uFlapAngle.value    = flight.flapAngle;
+      speckMat.uniforms.uFlapVel.value      = flight.flapVel;
+      speckMat.uniforms.uOpacity.value      = bflyProg;
+      bodyMat.opacity = 0.96 * bflyProg;
+      filamentMat.opacity = 0.95 * bflyProg;
+      butterflyGroup.visible = bflyProg > 0.02;
+
+      // Emit twin-ribbon starlight vortex sparks from both animated forewing tips
+      emitWakeParticles(dt, bflyProg, flight.flapAngle, flight.flapVel);
+      wakeMat.uniforms.uTime.value = t;
+      wakeMat.uniforms.uOpacity.value = bflyProg;
+
+      // Update Flower & Atmosphere Shaders
+      velvetMat.uniforms.uBloomProg.value     = bloomProg;
+      flowerTextMat.uniforms.uTime.value      = t;
+      flowerTextMat.uniforms.uBloomProg.value = bloomProg;
+      antherMat.uniforms.uTime.value          = t;
+      antherMat.uniforms.uBloomProg.value     = bloomProg;
+      emberMat.uniforms.uTime.value           = t;
+      emberMat.uniforms.uBloomProg.value      = bloomProg;
+      starMat.uniforms.uTime.value            = t;
+      starMat.uniforms.uBloomProg.value       = bloomProg;
+
+      // Smooth Critically-Damped Camera Modes
+      if (!userInteracting) {
+        if (cameraMode === 'full') {
+          const heroPos = getHeroCameraPos();
+          const driftX = Math.sin(t * 0.22) * 0.8;
+          const driftY = Math.cos(t * 0.18) * 0.3;
+          camera.position.lerp(new THREE.Vector3(heroPos.x + driftX, heroPos.y + driftY, heroPos.z), dt * 1.4);
+          controls.target.lerp(heroTarget, dt * 1.8);
+        } else if (cameraMode === 'follow') {
+          // Silky, zero-jitter cinematic tracking shot orbiting close enough to read wing phrases
+          const radialOut = new THREE.Vector3(finalWorldPos.x, 0, finalWorldPos.z);
+          if (radialOut.lengthSq() < 0.25) radialOut.set(0.5, 0, 1.0);
+          radialOut.normalize();
+          followOffset.copy(radialOut).multiplyScalar(2.75).addScaledVector(lookDir, -1.35);
+          followOffset.y = 1.05;
+          followDesiredPos.copy(finalWorldPos).add(followOffset);
+          camera.position.lerp(followDesiredPos, Math.min(1.0, dt * 2.2));
+          smoothFollowTarget.lerp(finalWorldPos, Math.min(1.0, dt * 3.8));
+          controls.target.copy(smoothFollowTarget);
+        } else if (cameraMode === 'closeup') {
+          camera.position.lerp(closeupPos, dt * 2.2);
+          controls.target.lerp(closeupTarget, dt * 2.5);
+        }
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    });
+
+    function startApp() {
+      const loader = document.getElementById('loader');
+      if (loader) loader.classList.add('fade-out');
+      animate();
+    }
+
+    if (document.readyState === 'complete') {
+      startApp();
+    } else {
+      window.addEventListener('load', startApp);
+    }
+  </script>
+</body>
+</html>
