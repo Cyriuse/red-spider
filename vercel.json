@@ -1,0 +1,5 @@
+{
+  "rewrites": [
+    { "source": "/", "destination": "/red_spider_lily_circling_silver_swallowtail.html" }
+  ]
+}
